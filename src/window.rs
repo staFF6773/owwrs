@@ -40,6 +40,7 @@ pub fn build(
     let window = adw::ApplicationWindow::builder()
         .application(app)
         .title("Owwrs")
+        .icon_name("owwrs")
         .default_width(1100)
         .default_height(760)
         .build();

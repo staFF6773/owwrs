@@ -1,5 +1,9 @@
 # Owwrs
 
+<p align="center">
+  <img src="icon.png" alt="Icono de Owwrs" width="192">
+</p>
+
 Navegador ligero y nativo para Linux, escrito en Rust. Usa **GTK4 +
 libadwaita** para la interfaz y **WebKitGTK 6.0** como motor web del sistema.
 No incluye telemetría, analítica, crash reporting ni actualizaciones
@@ -56,8 +60,11 @@ Para instalarlo en el perfil del usuario:
 ```bash
 install -Dm755 target/release/owwrs ~/.local/bin/owwrs
 install -Dm644 data/owwrs.desktop ~/.local/share/applications/owwrs.desktop
-install -Dm644 data/icons/hicolor/scalable/apps/owwrs.svg \
-  ~/.local/share/icons/hicolor/scalable/apps/owwrs.svg
+for size in 48 64 128 256 512; do
+  install -Dm644 "data/icons/hicolor/${size}x${size}/apps/owwrs.png" \
+    "$HOME/.local/share/icons/hicolor/${size}x${size}/apps/owwrs.png"
+done
+gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" 2>/dev/null || true
 ```
 
 ## Atajos
