@@ -1,0 +1,7 @@
+/target
+result
+.direnv
+.envrc
+*.db
+*.db-shm
+*.db-wal

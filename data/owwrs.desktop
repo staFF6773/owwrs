@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Owwrs
+Comment=Navegador ligero, nativo y sin telemetría
+Exec=owwrs
+Icon=owwrs
+Terminal=false
+Categories=Network;WebBrowser;
+StartupNotify=true

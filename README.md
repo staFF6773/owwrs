@@ -1,0 +1,132 @@
+# Owwrs
+
+Navegador ligero y nativo para Linux, escrito en Rust. Usa **GTK4 +
+libadwaita** para la interfaz y **WebKitGTK 6.0** como motor web del sistema.
+No incluye telemetría, analítica, crash reporting ni actualizaciones
+automáticas.
+
+## Estado
+
+Base funcional (MVP):
+
+- Ventana nativa con pestañas (`AdwTabView`).
+- Barra de direcciones con normalización, búsqueda y navegación.
+- Atrás, adelante, recargar/detener y progreso de carga.
+- Historial local en SQLite y menú de historial reciente.
+- Atajos de teclado.
+- Página local de error.
+- Configuración TOML en el directorio XDG del usuario.
+
+Pendiente para futuras versiones: marcadores, descargas, bloqueo de anuncios,
+modo privado por ventana, lector de PDF y empaquetado Flatpak.
+
+## Requisitos
+
+- Linux con GTK4 >= 4.18, libadwaita >= 1.5 y WebKitGTK 6.0 >= 2.52.
+- Rust 1.92 o superior.
+- `pkg-config` y las cabeceras de desarrollo de GTK4, libadwaita y WebKitGTK.
+- `glib-networking` para que WebKit pueda usar TLS/HTTPS.
+
+En NixOS se incluye un `flake.nix`. Configura automáticamente
+`glib-networking`, `GIO_EXTRA_MODULES` y los certificados TLS:
+
+```bash
+nix develop
+cargo run
+```
+
+En otras distribuciones instala los paquetes equivalentes a:
+
+- `gtk4-devel`
+- `libadwaita-devel`
+- `webkitgtk6.0-devel`
+- `sqlite-devel`
+- `glib-networking`
+- `pkg-config`
+
+Después:
+
+```bash
+cargo build --release
+./target/release/owwrs
+```
+
+Para instalarlo en el perfil del usuario:
+
+```bash
+install -Dm755 target/release/owwrs ~/.local/bin/owwrs
+install -Dm644 data/owwrs.desktop ~/.local/share/applications/owwrs.desktop
+install -Dm644 data/icons/hicolor/scalable/apps/owwrs.svg \
+  ~/.local/share/icons/hicolor/scalable/apps/owwrs.svg
+```
+
+## Atajos
+
+| Atajo | Acción |
+| --- | --- |
+| `Ctrl+T` | Nueva pestaña |
+| `Ctrl+W` | Cerrar pestaña |
+| `Ctrl+L` | Enfocar barra de direcciones |
+| `Ctrl+R` / `F5` | Recargar |
+| `Esc` | Detener carga |
+| `Alt+Izquierda` | Atrás |
+| `Alt+Derecha` | Adelante |
+
+## Configuración
+
+Archivo: `$XDG_CONFIG_HOME/owwrs/config.toml` (normalmente
+`~/.config/owwrs/config.toml`).
+
+```toml
+homepage = "about:blank"
+search_engine = "https://duckduckgo.com/?q={query}"
+user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Version/18.0 Safari/537.36"
+private_mode = false
+```
+
+`private_mode = true` usa una sesión efímera: no persiste cookies, caché ni
+credenciales. El historial SQLite se sigue guardando salvo que se elimine el
+archivo `$XDG_DATA_HOME/owwrs/history.db`.
+
+## Privacidad
+
+- Sin dependencias de analítica ni envío de datos a terceros.
+- Registros solo locales, por `stderr`.
+- Cookies de terceros bloqueadas y ITP de WebKit activado.
+- Permisos de cámara, micrófono, geolocalización y notificaciones denegados.
+- WebRTC, MediaStream y EME/DRM desactivados.
+- Sin sugerencias de búsqueda remotas ni autocompletado en red.
+- `window.open` bloqueado por defecto.
+- TLS con errores de certificado tratados como fallo.
+
+La búsqueda usa DuckDuckGo por defecto (`https://duckduckgo.com/?q={query}`)
+y solo se contacta con el sitio que el usuario visita o con el buscador cuando
+se introduce una consulta.
+
+## Estructura
+
+```text
+src/
+├── main.rs      Arranque y logging local
+├── app.rs       AdwApplication y servicios
+├── window.rs    Ventana, pestañas, barra y atajos
+├── engine.rs    Sesión de WebKit y creación de WebViews
+├── privacy.rs   Ajustes de privacidad del motor
+├── config.rs    Configuración TOML
+├── history.rs   Historial SQLite
+└── url.rs       Normalización de entradas
+```
+
+## Limitaciones conocidas
+
+- WebKitGTK no incluye códecs propietarios ni DRM; algunos vídeos no
+  reproducirán.
+- En GPUs NVIDIA o máquinas virtuales puede ser necesario ejecutar con
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- El sandbox de WebKit necesita `bubblewrap` y namespaces de usuario.
+- `target=_blank` y `window.open` se bloquean en el MVP; se abrirán en
+  pestañas nuevas en una versión posterior.
+
+## Licencia
+
+MIT.
