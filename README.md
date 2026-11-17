@@ -30,6 +30,8 @@ modo privado por ventana, lector de PDF y empaquetado Flatpak.
 - Rust 1.92 o superior.
 - `pkg-config` y las cabeceras de desarrollo de GTK4, libadwaita y WebKitGTK.
 - `glib-networking` para que WebKit pueda usar TLS/HTTPS.
+- Plugins de GStreamer: `base`, `good`, `bad` y `libav` para reproducir
+  vídeo y audio (VP9, Opus, H.264, AAC, Matroska/MP4).
 
 En NixOS se incluye un `flake.nix`. Configura automáticamente
 `glib-networking`, `GIO_EXTRA_MODULES` y los certificados TLS:
@@ -46,6 +48,10 @@ En otras distribuciones instala los paquetes equivalentes a:
 - `webkitgtk6.0-devel`
 - `sqlite-devel`
 - `glib-networking`
+- `gstreamer1.0-plugins-base`
+- `gstreamer1.0-plugins-good`
+- `gstreamer1.0-plugins-bad`
+- `gstreamer1.0-libav`
 - `pkg-config`
 
 Después:
@@ -126,8 +132,9 @@ src/
 
 ## Limitaciones conocidas
 
-- WebKitGTK no incluye códecs propietarios ni DRM; algunos vídeos no
-  reproducirán.
+- WebKitGTK no incluye DRM/Widevine de serie. Los vídeos normales de
+  YouTube funcionan con los plugins de GStreamer, pero el contenido
+  protegido (películas, alquileres, algunos catálogos) no se reproducirá.
 - En GPUs NVIDIA o máquinas virtuales puede ser necesario ejecutar con
   `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
 - El sandbox de WebKit necesita `bubblewrap` y namespaces de usuario.
