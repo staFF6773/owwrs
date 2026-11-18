@@ -2,9 +2,9 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use anyhow::Result;
+use gtk4 as gtk;
 use gtk4::glib;
-use libadwaita as adw;
-use libadwaita::prelude::*;
+use gtk4::prelude::*;
 use tracing::info;
 
 use crate::config::Config;
@@ -17,11 +17,6 @@ pub const APP_ID: &str = "io.github.owwrs.Owwrs";
 type Services = (Rc<Config>, Rc<Engine>, Rc<RefCell<HistoryStore>>);
 
 pub fn run() -> glib::ExitCode {
-    if let Err(error) = adw::init() {
-        eprintln!("No se pudo inicializar libadwaita: {error}");
-        return glib::ExitCode::FAILURE;
-    }
-
     let (config, engine, history) = match services() {
         Ok(services) => services,
         Err(error) => {
@@ -30,7 +25,9 @@ pub fn run() -> glib::ExitCode {
         }
     };
 
-    let app = adw::Application::builder().application_id(APP_ID).build();
+    let app = gtk::Application::builder().application_id(APP_ID).build();
+
+    app.connect_startup(|_| load_styles());
 
     app.connect_activate(move |app| {
         if let Some(window) = app.active_window() {
@@ -44,6 +41,19 @@ pub fn run() -> glib::ExitCode {
 
     info!("iniciando Owwrs");
     app.run()
+}
+
+fn load_styles() {
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(include_str!("style.css"));
+
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
 }
 
 fn services() -> Result<Services> {

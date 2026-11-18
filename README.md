@@ -4,18 +4,19 @@
   <img src="icon.png" alt="Icono de Owwrs" width="192">
 </p>
 
-Navegador ligero y nativo para Linux, escrito en Rust. Usa **GTK4 +
-libadwaita** para la interfaz y **WebKitGTK 6.0** como motor web del sistema.
-No incluye telemetría, analítica, crash reporting ni actualizaciones
-automáticas.
+Navegador ligero y nativo para Linux, escrito en Rust. Usa **GTK4** para la
+interfaz, con una estética clásica inspirada en **Firefox 33**, y
+**WebKitGTK 6.0** como motor web del sistema. No incluye telemetría,
+analítica, crash reporting ni actualizaciones automáticas.
 
 ## Estado
 
 Base funcional (MVP):
 
-- Ventana nativa con pestañas (`AdwTabView`).
+- Ventana nativa con pestañas propias y botón de cerrar.
+- Barra de título clásica, barra de navegación y menú hamburguesa.
 - Barra de direcciones con normalización, búsqueda y navegación.
-- Atrás, adelante, recargar/detener y progreso de carga.
+- Atrás, adelante, recargar/detener, inicio y progreso de carga.
 - Historial local en SQLite y menú de historial reciente.
 - Atajos de teclado.
 - Página local de error.
@@ -26,9 +27,9 @@ modo privado por ventana, lector de PDF y empaquetado Flatpak.
 
 ## Requisitos
 
-- Linux con GTK4 >= 4.18, libadwaita >= 1.5 y WebKitGTK 6.0 >= 2.52.
+- Linux con GTK4 >= 4.18 y WebKitGTK 6.0 >= 2.52.
 - Rust 1.92 o superior.
-- `pkg-config` y las cabeceras de desarrollo de GTK4, libadwaita y WebKitGTK.
+- `pkg-config` y las cabeceras de desarrollo de GTK4 y WebKitGTK.
 - `glib-networking` para que WebKit pueda usar TLS/HTTPS.
 - Plugins de GStreamer: `base`, `good`, `bad` y `libav` para reproducir
   vídeo y audio (VP9, Opus, H.264, AAC, Matroska/MP4).
@@ -44,7 +45,6 @@ cargo run
 En otras distribuciones instala los paquetes equivalentes a:
 
 - `gtk4-devel`
-- `libadwaita-devel`
 - `webkitgtk6.0-devel`
 - `sqlite-devel`
 - `glib-networking`
@@ -121,7 +121,8 @@ se introduce una consulta.
 ```text
 src/
 ├── main.rs      Arranque y logging local
-├── app.rs       AdwApplication y servicios
+├── app.rs       Aplicación GTK, servicios y carga de estilos
+├── style.css    Estética clásica inspirada en Firefox 33
 ├── window.rs    Ventana, pestañas, barra y atajos
 ├── engine.rs    Sesión de WebKit y creación de WebViews
 ├── privacy.rs   Ajustes de privacidad del motor

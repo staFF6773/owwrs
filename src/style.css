@@ -1,0 +1,268 @@
+window.owwrs-window {
+    background-color: #f0f0f0;
+    background-image: none;
+    color: #202020;
+    font-family: "Liberation Sans", "DejaVu Sans", sans-serif;
+    font-size: 10pt;
+}
+
+.owwrs-titlebar {
+    background-image: linear-gradient(to bottom, #f7f7f7, #d9d9d9);
+    border-bottom: 1px solid #a2a2a2;
+    min-height: 28px;
+    padding: 0 4px;
+}
+
+.owwrs-title {
+    color: #303030;
+    font-weight: bold;
+    padding: 0 6px;
+}
+
+.owwrs-window-controls button {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    color: #303030;
+    min-width: 22px;
+    min-height: 20px;
+    padding: 0 2px;
+}
+
+.owwrs-tabstrip {
+    background-color: #d7d7d7;
+    border-bottom: 1px solid #9b9b9b;
+    padding: 4px 4px 0 4px;
+}
+
+.owwrs-tab-scroll {
+    background: transparent;
+}
+
+.owwrs-tabs {
+    background: transparent;
+}
+
+.owwrs-tab {
+    background-image: linear-gradient(to bottom, #ececec, #d2d2d2);
+    border: 1px solid #999999;
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+    box-shadow: none;
+    color: #303030;
+    margin: 0 1px;
+    min-height: 24px;
+    padding: 0 4px;
+}
+
+.owwrs-tab:hover {
+    background-image: linear-gradient(to bottom, #f5f5f5, #dedede);
+}
+
+.owwrs-tab-active {
+    background-image: linear-gradient(to bottom, #ffffff, #f3f3f3);
+    color: #111111;
+}
+
+.owwrs-tab-title {
+    font-size: 9pt;
+}
+
+.owwrs-tab-close {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 2px;
+    box-shadow: none;
+    color: #444444;
+    min-height: 16px;
+    min-width: 16px;
+    padding: 0;
+}
+
+.owwrs-tab-close:hover {
+    background-color: #c0392b;
+    color: #ffffff;
+}
+
+.owwrs-new-tab {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    box-shadow: none;
+    color: #444444;
+    margin-left: 3px;
+    min-height: 22px;
+    min-width: 24px;
+    padding: 0;
+}
+
+.owwrs-new-tab:hover {
+    background-image: linear-gradient(to bottom, #f5f5f5, #dedede);
+    border-color: #a0a0a0;
+}
+
+.owwrs-toolbar {
+    background-image: linear-gradient(to bottom, #fafafa, #e5e5e5);
+    border-bottom: 1px solid #b0b0b0;
+    padding: 4px 6px;
+}
+
+.owwrs-nav-button {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    box-shadow: none;
+    color: #303030;
+    min-height: 24px;
+    min-width: 26px;
+    padding: 2px;
+}
+
+.owwrs-nav-button:hover {
+    background-image: linear-gradient(to bottom, #f7f7f7, #dedede);
+    border-color: #a0a0a0;
+}
+
+.owwrs-nav-button:active {
+    background-image: linear-gradient(to bottom, #d5d5d5, #c5c5c5);
+    border-color: #8b8b8b;
+}
+
+.owwrs-nav-button:disabled {
+    color: #999999;
+}
+
+.owwrs-urlbar {
+    background-color: #ffffff;
+    background-image: none;
+    border: 1px solid #8c8c8c;
+    border-radius: 2px;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.15);
+    caret-color: #202020;
+    color: #202020;
+    min-height: 24px;
+    padding: 2px 6px;
+}
+
+.owwrs-urlbar placeholder {
+    color: #777777;
+}
+
+.owwrs-urlbar selection {
+    background-color: #3b7fc4;
+    color: #ffffff;
+}
+
+.owwrs-urlbar:focus {
+    border-color: #3b7fc4;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.10), 0 0 0 1px #3b7fc4;
+}
+
+.owwrs-menu-button {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    box-shadow: none;
+    color: #303030;
+    min-height: 24px;
+    min-width: 28px;
+    padding: 2px;
+}
+
+.owwrs-menu-button:hover {
+    background-image: linear-gradient(to bottom, #f7f7f7, #dedede);
+    border-color: #a0a0a0;
+}
+
+.owwrs-progress {
+    background-color: #cfcfcf;
+    min-height: 3px;
+}
+
+.owwrs-progress > trough {
+    background-color: #cfcfcf;
+    border: none;
+    border-radius: 0;
+    min-height: 3px;
+}
+
+.owwrs-progress > trough > progress {
+    background-color: #4a90d9;
+    border: none;
+    border-radius: 0;
+    min-height: 3px;
+}
+
+.owwrs-content {
+    background-color: #ffffff;
+}
+
+popover.owwrs-menu > contents {
+    background-color: #ffffff;
+    background-image: none;
+    border: 1px solid #8c8c8c;
+    border-radius: 0;
+    box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.30);
+    color: #202020;
+    padding: 4px;
+}
+
+.owwrs-menu-section {
+    color: #777777;
+    font-size: 9pt;
+    margin: 6px 6px 2px 6px;
+}
+
+.owwrs-muted {
+    color: #777777;
+}
+
+.owwrs-menu-item {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    color: #202020;
+    padding: 4px 6px;
+}
+
+.owwrs-menu-item:hover {
+    background-color: #dbe9f7;
+}
+
+.owwrs-history-scroll {
+    background-color: transparent;
+    background-image: none;
+}
+
+.owwrs-history-scroll > viewport {
+    background-color: transparent;
+    background-image: none;
+}
+
+.owwrs-history-list {
+    background-color: transparent;
+    background-image: none;
+}
+
+.owwrs-history-item {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    color: #202020;
+    font-size: 9pt;
+    padding: 3px 6px;
+}
+
+.owwrs-history-item:hover {
+    background-color: #dbe9f7;
+}

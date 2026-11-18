@@ -22,7 +22,6 @@
             clippy
             pkg-config
             gtk4
-            libadwaita
             webkitgtk_6_0
             glib-networking
             cacert
