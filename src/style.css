@@ -189,20 +189,6 @@ window.owwrs-window {
     min-height: 3px;
 }
 
-.owwrs-progress > trough {
-    background-color: #cfcfcf;
-    border: none;
-    border-radius: 0;
-    min-height: 3px;
-}
-
-.owwrs-progress > trough > progress {
-    background-color: #4a90d9;
-    border: none;
-    border-radius: 0;
-    min-height: 3px;
-}
-
 .owwrs-content {
     background-color: #ffffff;
 }

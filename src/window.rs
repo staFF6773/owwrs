@@ -29,7 +29,8 @@ struct Ui {
     forward: gtk::Button,
     reload: gtk::Button,
     home: gtk::Button,
-    progress: gtk::ProgressBar,
+    progress: gtk::DrawingArea,
+    progress_fraction: Rc<Cell<f64>>,
     new_tab_button: gtk::Button,
     menu_new_tab: gtk::Button,
     popover: gtk::Popover,
@@ -157,6 +158,11 @@ pub fn build(
 
     {
         let popover = popover.clone();
+        menu_button.connect_destroy(move |_| popover.unparent());
+    }
+
+    {
+        let popover = popover.clone();
         menu_button.connect_clicked(move |_| {
             if popover.is_visible() {
                 popover.popdown();
@@ -175,11 +181,27 @@ pub fn build(
     toolbar.append(&entry);
     toolbar.append(&menu_button);
 
-    let progress = gtk::ProgressBar::new();
+    let progress = gtk::DrawingArea::new();
     progress.add_css_class("owwrs-progress");
-    progress.set_show_text(false);
+    progress.set_content_height(3);
     progress.set_hexpand(true);
     progress.set_visible(false);
+
+    let progress_fraction = Rc::new(Cell::new(0.0_f64));
+    {
+        let fraction = Rc::clone(&progress_fraction);
+        progress.set_draw_func(move |_, cr, width, height| {
+            let fraction = fraction.get().clamp(0.0, 1.0);
+            cr.set_source_rgb(0.81, 0.81, 0.81);
+            cr.rectangle(0.0, 0.0, f64::from(width), f64::from(height));
+            let _ = cr.fill();
+            if fraction > 0.0 {
+                cr.set_source_rgb(0.29, 0.56, 0.85);
+                cr.rectangle(0.0, 0.0, f64::from(width) * fraction, f64::from(height));
+                let _ = cr.fill();
+            }
+        });
+    }
 
     let stack = gtk::Stack::new();
     stack.add_css_class("owwrs-content");
@@ -207,6 +229,7 @@ pub fn build(
         reload,
         home,
         progress,
+        progress_fraction,
         new_tab_button,
         menu_new_tab,
         popover,
@@ -641,7 +664,8 @@ impl Ui {
         }
 
         let progress = webview.estimated_load_progress();
-        self.progress.set_fraction(progress);
+        self.progress_fraction.set(progress);
+        self.progress.queue_draw();
         self.progress.set_visible(webview.is_loading());
 
         let title = webview
