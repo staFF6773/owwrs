@@ -43,7 +43,9 @@ el destino queda autorizado para esa redirección. La opción
 - Linux con GTK4 >= 4.18 y WebKitGTK 6.0 >= 2.52.
 - Rust 1.92 o superior.
 - `pkg-config` y las cabeceras de desarrollo de GTK4 y WebKitGTK.
-- `glib-networking` para que WebKit pueda usar TLS/HTTPS.
+- `glib-networking` para que WebKit pueda usar TLS/HTTPS. Si Owwrs no lo
+  encuentra en `GIO_EXTRA_MODULES` ni junto a las herramientas del `PATH`,
+  avisa por `stderr` y las páginas HTTPS no cargarán.
 - Plugins de GStreamer: `base`, `good`, `bad` y `libav` para reproducir
   vídeo y audio (VP9, Opus, H.264, AAC, Matroska/MP4).
 

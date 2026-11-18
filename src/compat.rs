@@ -26,6 +26,63 @@ const RENDERER_OVERRIDES: &[&str] = &[
 ];
 
 pub fn apply() {
+    configure_tls();
+    apply_video_compat();
+}
+
+/// Hace que TLS funcione también sin `nix develop`: busca la extensión GNUTLS
+/// de GIO y los certificados del sistema cuando el entorno no los define.
+fn configure_tls() {
+    if std::env::var_os("SSL_CERT_FILE").is_none() {
+        let candidates = [
+            "/etc/ssl/certs/ca-certificates.crt",
+            "/etc/ssl/certs/ca-bundle.crt",
+            "/etc/pki/tls/certs/ca-bundle.crt",
+        ];
+        if let Some(cert) = candidates.iter().find(|path| Path::new(path).exists()) {
+            // SAFETY: se ejecuta antes de crear hilos y solo toca el entorno.
+            unsafe { std::env::set_var("SSL_CERT_FILE", cert) };
+            info!("SSL_CERT_FILE={cert}");
+        } else {
+            warn!("no se encontró el almacén de certificados TLS del sistema");
+        }
+    }
+
+    let modules = find_gnutls_modules();
+    if modules.is_empty() {
+        warn!("no se encontró la extensión TLS de GIO (glib-networking)");
+        return;
+    }
+
+    let joined = std::env::join_paths(modules).unwrap_or_default();
+    // SAFETY: se ejecuta antes de que GIO cargue sus extensiones.
+    unsafe { std::env::set_var("GIO_EXTRA_MODULES", &joined) };
+    info!("GIO_EXTRA_MODULES={}", joined.to_string_lossy());
+}
+
+/// `GIO_EXTRA_MODULES` solo se lee al arrancar, así que además del valor
+/// heredado buscamos `glib-networking` junto a lo que haya en el `PATH`.
+fn find_gnutls_modules() -> Vec<std::path::PathBuf> {
+    let inherited = std::env::var_os("GIO_EXTRA_MODULES")
+        .map(|value| std::env::split_paths(&value).collect::<Vec<_>>())
+        .unwrap_or_default();
+    let from_path = std::env::var_os("PATH")
+        .map(|value| std::env::split_paths(&value).collect::<Vec<_>>())
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|dir| dir.parent().map(|prefix| prefix.join("lib/gio/modules")));
+
+    let mut dirs: Vec<_> = inherited
+        .into_iter()
+        .chain(from_path)
+        .filter(|dir| dir.join("libgiognutls.so").exists())
+        .collect();
+    dirs.sort();
+    dirs.dedup();
+    dirs
+}
+
+fn apply_video_compat() {
     if is_disabled("OWWRS_COMPAT") {
         info!("compatibilidad de vídeo desactivada por OWWRS_COMPAT");
         return;
