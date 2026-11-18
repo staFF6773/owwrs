@@ -1,4 +1,4 @@
-mod alert_page;
+mod card;
 mod interceptor;
 mod privacy;
 mod redirects;
@@ -73,31 +73,9 @@ impl Engine {
         });
         webview.connect_show_notification(|_, _| true);
         webview.connect_create(|_, _| None);
-        redirects.attach(&webview, Rc::new(serve_alert_page));
+        redirects.attach(&webview);
         webview
     }
-}
-
-/// Sirve la página de aviso desde un esquema propio para mostrarla en la
-/// pestaña cuando la redirección HTTP ya se ha descartado.
-fn serve_alert_page(page: String) {
-    let bytes = glib::Bytes::from_owned(page.into_bytes());
-    let Some(context) = webkit6::WebContext::default() else {
-        return;
-    };
-    context.register_uri_scheme(
-        alert_page::SCHEME,
-        move |request| {
-            let Some(uri) = request.uri() else {
-                return;
-            };
-            if !uri.as_str().starts_with(alert_page::URI) {
-                return;
-            }
-            let stream = gtk4::gio::MemoryInputStream::from_bytes(&bytes);
-            request.finish(&stream, -1, Some("text/html"));
-        },
-    );
 }
 
 fn path_string(path: &Path) -> String {

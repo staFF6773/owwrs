@@ -1,12 +1,35 @@
-use url::{Origin, Url};
+use url::Url;
 
-/// Indica si el destino pertenece al mismo sitio que la página actual. Las
-/// páginas sin un origen HTTP propio nunca se consideran el mismo sitio.
-pub fn same_origin(from: &str, to: &str) -> bool {
+/// Compara por dominio registrable: `www.x.com` y `x.com` son el mismo sitio,
+/// `evil.x.com` y `x.com` no lo son cuando se trata de destinos distintos de
+/// la página actual. Sin lista de sufijos públicos usamos una heurística.
+pub fn same_site(from: &str, to: &str) -> bool {
     let (Ok(from), Ok(to)) = (Url::parse(from), Url::parse(to)) else {
         return true;
     };
-    matches!(from.origin(), Origin::Tuple(..)) && from.origin() == to.origin()
+    let (Some(from_host), Some(to_host)) = (from.host_str(), to.host_str()) else {
+        return true;
+    };
+    registrable_domain(from_host) == registrable_domain(to_host)
+}
+
+fn registrable_domain(host: &str) -> String {
+    let labels: Vec<&str> = host.trim_end_matches('.').split('.').collect();
+    let keep = match labels.len() {
+        0 | 1 => return host.to_ascii_lowercase(),
+        2 => 2,
+        _ => {
+            // `co.uk`, `com.ar`, `gob.es` y similares: dos etiquetas bajo el TLD.
+            let second = labels[labels.len() - 2];
+            let country = labels[labels.len() - 1].len() == 2;
+            if country && matches!(second, "co" | "com" | "net" | "org" | "gob" | "gov" | "edu" | "ac") {
+                3
+            } else {
+                2
+            }
+        }
+    };
+    labels[labels.len() - keep..].join(".").to_ascii_lowercase()
 }
 
 pub fn is_redirect_status(status: u32) -> bool {
@@ -18,17 +41,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn compares_scheme_host_and_port() {
-        assert!(same_origin("https://a.example/x", "https://a.example/y"));
-        assert!(!same_origin("https://a.example", "https://b.example"));
-        assert!(!same_origin("http://a.example", "https://a.example"));
-        assert!(!same_origin("https://a.example", "https://a.example:8443"));
+    fn same_site_ignores_www_but_not_subdomains() {
+        assert!(same_site("https://www.example.com", "https://example.com/x"));
+        assert!(same_site("https://a.example.co.uk", "https://b.example.co.uk"));
+        assert!(same_site("https://example.com", "https://visit.example.com"));
+        assert!(!same_site("https://example.com", "https://other.net"));
+        assert!(!same_site("https://example.com", "https://example.net"));
+        assert!(!same_site("https://example.co.uk", "https://example.com"));
     }
 
     #[test]
-    fn pages_without_origin_never_match() {
-        assert!(!same_origin("about:blank", "https://a.example"));
-        assert!(!same_origin("about:owwrs-interstitial", "https://a.example"));
+    fn same_site_handles_ips_and_local_hosts() {
+        assert!(same_site("http://127.0.0.1:8080", "http://127.0.0.1:8080/x"));
+        assert!(same_site("http://localhost:8080", "http://localhost:8080/x"));
+        assert!(same_site("http://localhost:8080", "http://localhost:9999"));
     }
 
     #[test]

@@ -99,6 +99,7 @@ impl Ui {
                 if let Some(ui) = weak.upgrade() {
                     if event == webkit6::LoadEvent::Finished {
                         ui.record_history(webview);
+                        ui.redirects.document_loaded(webview);
                     }
                     ui.sync();
                 }

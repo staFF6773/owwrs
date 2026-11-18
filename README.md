@@ -28,15 +28,21 @@ modo privado por ventana, lector de PDF y empaquetado Flatpak.
 
 ## Redirecciones
 
-Owwrs pide permiso antes de seguir una redirección hacia otro sitio:
+Owwrs avisa cuando una redirección lleva a otro sitio:
 
 - Respuestas HTTP `301`, `302`, `303`, `307` y `308` de la página principal.
 - Redirecciones escritas en JavaScript (`location.href`, `location.assign` y
   `location.replace`).
+- `location.replace` con carga automática y `<meta http-equiv="refresh">`.
 
-Las navegaciones dentro del mismo sitio se siguen sin preguntar. Al aceptar,
-el destino queda autorizado para esa redirección. La opción
-**Pedir permiso antes de redirigir** del menú (☰) permite desactivarlo.
+Las navegaciones dentro del mismo dominio no avisan. El aviso aparece como
+una tarjeta sobre la página con el origen y el destino, y botones para
+volver con **Atrás** o quedarse. La opción **Pedir permiso antes de
+redirigir** del menú (☰) permite desactivarlo.
+
+WebKitGTK no permite interceptar las navegaciones que el documento inicia
+por JavaScript: no deja redefinir `location`. Por eso, en esos casos la
+tarjeta se muestra en el destino en lugar de frenar la carga.
 
 ## Requisitos
 
@@ -163,9 +169,9 @@ src/
 ├── url.rs         Normalización de entradas
 ├── engine/
 │   ├── mod.rs       Sesión de WebKit y creación de WebViews
-│   ├── interceptor.rs Permiso antes de redirigir
-│   ├── redirects.rs Comparación de orígenes y códigos de redirección
-│   ├── alert_page.rs Página de navegación detenida
+│   ├── interceptor.rs Aviso de redirecciones y decisión
+│   ├── card.rs      Tarjeta de aviso dentro de la página
+│   ├── redirects.rs Comparación de sitios y códigos de redirección
 │   └── privacy.rs   Ajustes de privacidad del motor
 └── ui/
     ├── mod.rs     Ventana, wiring, atajos y sincronización
