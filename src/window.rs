@@ -67,6 +67,9 @@ pub fn build(
 
     let titlebar_box = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     titlebar_box.add_css_class("owwrs-titlebar");
+    if let Some(icon) = title_icon() {
+        titlebar_box.append(&icon);
+    }
     titlebar_box.append(&title_label);
     titlebar_box.append(&controls);
 
@@ -659,6 +662,17 @@ impl Ui {
             window.set_title(Some(title));
         }
     }
+}
+
+fn title_icon() -> Option<gtk::Image> {
+    let bytes =
+        glib::Bytes::from_static(include_bytes!("../data/icons/hicolor/48x48/apps/owwrs.png"));
+    let texture = gtk::gdk::Texture::from_bytes(&bytes).ok()?;
+    let icon = gtk::Image::from_paintable(Some(&texture));
+    icon.set_pixel_size(20);
+    icon.set_valign(gtk::Align::Center);
+    icon.add_css_class("owwrs-title-icon");
+    Some(icon)
 }
 
 fn icon_button(icon: &str, tooltip: &str) -> gtk::Button {

@@ -19,6 +19,10 @@ window.owwrs-window {
     padding: 0 6px;
 }
 
+.owwrs-title-icon {
+    margin-left: 4px;
+}
+
 .owwrs-window-controls button {
     background-color: transparent;
     background-image: none;
