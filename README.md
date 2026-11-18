@@ -19,11 +19,24 @@ Base funcional (MVP):
 - Atrás, adelante, recargar/detener, inicio y progreso de carga.
 - Historial local en SQLite con modos persistente, solo sesión y desactivado.
 - Atajos de teclado.
+- Aviso y permiso antes de seguir redirecciones a otros sitios.
 - Página local de error.
 - Configuración TOML en el directorio XDG del usuario.
 
 Pendiente para futuras versiones: marcadores, descargas, bloqueo de anuncios,
 modo privado por ventana, lector de PDF y empaquetado Flatpak.
+
+## Redirecciones
+
+Owwrs pide permiso antes de seguir una redirección hacia otro sitio:
+
+- Respuestas HTTP `301`, `302`, `303`, `307` y `308` de la página principal.
+- Redirecciones escritas en JavaScript (`location.href`, `location.assign` y
+  `location.replace`).
+
+Las navegaciones dentro del mismo sitio se siguen sin preguntar. Al aceptar,
+el destino queda autorizado para esa redirección. La opción
+**Pedir permiso antes de redirigir** del menú (☰) permite desactivarlo.
 
 ## Requisitos
 
@@ -96,6 +109,7 @@ search_engine = "https://duckduckgo.com/?q={query}"
 user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Version/18.0 Safari/537.36"
 private_mode = false
 history_mode = "persistent"
+block_redirects = true
 ```
 
 `history_mode` controla qué se guarda del historial:
@@ -118,6 +132,7 @@ ocurre con el historial.
 - Sin dependencias de analítica ni envío de datos a terceros.
 - Registros solo locales, por `stderr`.
 - Cookies de terceros bloqueadas y ITP de WebKit activado.
+- Permiso explícito antes de seguir redirecciones hacia otros sitios.
 - Permisos de cámara, micrófono, geolocalización y notificaciones denegados.
 - WebRTC, MediaStream y EME/DRM desactivados.
 - Sin sugerencias de búsqueda remotas ni autocompletado en red.
@@ -145,8 +160,11 @@ src/
 ├── history.rs     Historial SQLite y modos de guardado
 ├── url.rs         Normalización de entradas
 ├── engine/
-│   ├── mod.rs     Sesión de WebKit y creación de WebViews
-│   └── privacy.rs Ajustes de privacidad del motor
+│   ├── mod.rs       Sesión de WebKit y creación de WebViews
+│   ├── interceptor.rs Permiso antes de redirigir
+│   ├── redirects.rs Comparación de orígenes y códigos de redirección
+│   ├── alert_page.rs Página de navegación detenida
+│   └── privacy.rs   Ajustes de privacidad del motor
 └── ui/
     ├── mod.rs     Ventana, wiring, atajos y sincronización
     ├── tabs.rs    Pestañas y eventos de WebKit

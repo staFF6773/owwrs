@@ -1,12 +1,18 @@
+mod alert_page;
+mod interceptor;
 mod privacy;
+mod redirects;
 
 use std::path::Path;
+use std::rc::Rc;
 
 use anyhow::{Context, Result};
 use gtk4::glib;
 use webkit6::prelude::*;
 
 use crate::config::Config;
+
+pub use interceptor::Guard;
 
 pub struct Engine {
     session: webkit6::NetworkSession,
@@ -51,13 +57,14 @@ impl Engine {
         })
     }
 
-    pub fn create_webview(&self) -> webkit6::WebView {
+    pub fn create_webview(&self, redirects: &Rc<Guard>) -> webkit6::WebView {
         let settings = webkit6::Settings::new();
         privacy::apply_settings(&settings, self.user_agent.as_deref());
 
         let webview = webkit6::WebView::builder()
             .settings(&settings)
             .network_session(&self.session)
+            .user_content_manager(&webkit6::UserContentManager::new())
             .build();
 
         webview.connect_permission_request(|_, request| {
@@ -66,8 +73,31 @@ impl Engine {
         });
         webview.connect_show_notification(|_, _| true);
         webview.connect_create(|_, _| None);
+        redirects.attach(&webview, Rc::new(serve_alert_page));
         webview
     }
+}
+
+/// Sirve la página de aviso desde un esquema propio para mostrarla en la
+/// pestaña cuando la redirección HTTP ya se ha descartado.
+fn serve_alert_page(page: String) {
+    let bytes = glib::Bytes::from_owned(page.into_bytes());
+    let Some(context) = webkit6::WebContext::default() else {
+        return;
+    };
+    context.register_uri_scheme(
+        alert_page::SCHEME,
+        move |request| {
+            let Some(uri) = request.uri() else {
+                return;
+            };
+            if !uri.as_str().starts_with(alert_page::URI) {
+                return;
+            }
+            let stream = gtk4::gio::MemoryInputStream::from_bytes(&bytes);
+            request.finish(&stream, -1, Some("text/html"));
+        },
+    );
 }
 
 fn path_string(path: &Path) -> String {

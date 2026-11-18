@@ -20,6 +20,12 @@ pub struct Config {
     pub private_mode: bool,
     #[serde(default)]
     pub history_mode: HistoryMode,
+    #[serde(default = "default_block_redirects")]
+    pub block_redirects: bool,
+}
+
+fn default_block_redirects() -> bool {
+    true
 }
 
 impl Default for Config {
@@ -30,6 +36,7 @@ impl Default for Config {
             user_agent: None,
             private_mode: false,
             history_mode: HistoryMode::Persistent,
+            block_redirects: true,
         }
     }
 }

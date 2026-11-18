@@ -9,7 +9,7 @@ use super::{Tab, Ui};
 
 impl Ui {
     pub(super) fn add_tab(self: &Rc<Self>, initial: Option<&str>) {
-        let webview = self.engine.create_webview();
+        let webview = self.engine.create_webview(&self.redirects);
         let id = self.next_id.get();
         self.next_id.set(id + 1);
 
@@ -116,7 +116,17 @@ impl Ui {
 
         {
             let weak = Rc::downgrade(self);
-            webview.connect_load_failed(move |webview, _, failing_uri, error| {
+            webview.connect_load_failed(move |webview, event, failing_uri, error| {
+                // Fase de carga interrumpida por una redirección descartada: el
+                // diálogo de permiso decide y no hay que mostrar un error.
+                let cancelled = error.matches(webkit6::NetworkError::Cancelled);
+                if cancelled
+                    && (event == webkit6::LoadEvent::Started
+                        || event == webkit6::LoadEvent::Redirected)
+                {
+                    tracing::info!("redirección descartada hacia {failing_uri:?}");
+                    return true;
+                }
                 let html = error_page(failing_uri, &error.to_string());
                 webview.load_html(&html, None);
                 if let Some(ui) = weak.upgrade() {
