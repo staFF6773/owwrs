@@ -17,7 +17,7 @@ Base funcional (MVP):
 - Barra de título clásica, barra de navegación y menú hamburguesa.
 - Barra de direcciones con normalización, búsqueda y navegación.
 - Atrás, adelante, recargar/detener, inicio y progreso de carga.
-- Historial local en SQLite y menú de historial reciente.
+- Historial local en SQLite con modos persistente, solo sesión y desactivado.
 - Atajos de teclado.
 - Página local de error.
 - Configuración TOML en el directorio XDG del usuario.
@@ -95,11 +95,23 @@ homepage = "about:blank"
 search_engine = "https://duckduckgo.com/?q={query}"
 user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Version/18.0 Safari/537.36"
 private_mode = false
+history_mode = "persistent"
 ```
 
+`history_mode` controla qué se guarda del historial:
+
+- `persistent`: guarda las visitas en `$XDG_DATA_HOME/owwrs/history.db`.
+- `session`: mantiene el historial solo en memoria; empieza vacío y desaparece
+  al cerrar Owwrs.
+- `disabled`: no registra ninguna visita.
+
+El modo también se puede cambiar desde el menú (☰) sin reiniciar. La opción
+**Borrar historial…** elimina las entradas guardadas y las de la sesión tras
+pedir confirmación.
+
 `private_mode = true` usa una sesión efímera: no persiste cookies, caché ni
-credenciales. El historial SQLite se sigue guardando salvo que se elimine el
-archivo `$XDG_DATA_HOME/owwrs/history.db`.
+credenciales. Es independiente de `history_mode`, que decide por separado qué
+ocurre con el historial.
 
 ## Privacidad
 
@@ -129,7 +141,7 @@ src/
 ├── main.rs        Arranque y logging local
 ├── app.rs         Aplicación GTK, servicios y carga de estilos
 ├── config.rs      Configuración TOML
-├── history.rs     Historial SQLite
+├── history.rs     Historial SQLite y modos de guardado
 ├── url.rs         Normalización de entradas
 ├── engine/
 │   ├── mod.rs     Sesión de WebKit y creación de WebViews
@@ -137,7 +149,7 @@ src/
 └── ui/
     ├── mod.rs     Ventana, wiring, atajos y sincronización
     ├── tabs.rs    Pestañas y eventos de WebKit
-    ├── menu.rs    Menú y historial reciente
+    ├── menu.rs    Menú, modos de historial y borrado
     ├── widgets.rs Botones e iconos reutilizables
     └── error_page.rs Página local de error
 ```

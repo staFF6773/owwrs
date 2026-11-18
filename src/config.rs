@@ -3,12 +3,23 @@ use std::path::PathBuf;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HistoryMode {
+    #[default]
+    Persistent,
+    Session,
+    Disabled,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub homepage: String,
     pub search_engine: String,
     pub user_agent: Option<String>,
     pub private_mode: bool,
+    #[serde(default)]
+    pub history_mode: HistoryMode,
 }
 
 impl Default for Config {
@@ -18,6 +29,7 @@ impl Default for Config {
             search_engine: "https://duckduckgo.com/?q={query}".to_string(),
             user_agent: None,
             private_mode: false,
+            history_mode: HistoryMode::Persistent,
         }
     }
 }
@@ -67,5 +79,27 @@ mod tests {
     fn duckduckgo_is_the_default_search_engine() {
         let config = Config::default();
         assert_eq!(config.search_engine, "https://duckduckgo.com/?q={query}");
+    }
+
+    #[test]
+    fn missing_history_mode_defaults_to_persistent() {
+        let text = r#"
+homepage = "about:blank"
+search_engine = "https://duckduckgo.com/?q={query}"
+user_agent = "owwrs"
+private_mode = false
+"#;
+        let config: Config = toml::from_str(text).expect("configuración válida");
+        assert_eq!(config.history_mode, HistoryMode::Persistent);
+    }
+
+    #[test]
+    fn history_mode_serializes_lowercase() {
+        let config = Config {
+            history_mode: HistoryMode::Session,
+            ..Config::default()
+        };
+        let text = toml::to_string(&config).expect("configuración serializable");
+        assert!(text.contains("history_mode = \"session\""));
     }
 }

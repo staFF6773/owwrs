@@ -12,12 +12,12 @@ use gtk4::prelude::*;
 use tracing::warn;
 use webkit6::prelude::*;
 
-use crate::config::Config;
+use crate::config::{Config, HistoryMode};
 use crate::engine::Engine;
 use crate::history::HistoryStore;
 use crate::url;
 
-use widgets::{icon_button, menu_button_item, title_icon};
+use widgets::{icon_button, menu_button_item, menu_check_item, title_icon};
 
 struct Tab {
     webview: webkit6::WebView,
@@ -42,17 +42,21 @@ struct Ui {
     menu_new_tab: gtk::Button,
     popover: gtk::Popover,
     history_list: gtk::ListBox,
+    history_persistent: gtk::CheckButton,
+    history_session: gtk::CheckButton,
+    history_disabled: gtk::CheckButton,
+    clear_history_button: gtk::Button,
     quit_button: gtk::Button,
     engine: Rc<Engine>,
     history: Rc<RefCell<HistoryStore>>,
-    config: Rc<Config>,
+    config: Rc<RefCell<Config>>,
 }
 
 pub fn build(
     app: &gtk::Application,
     engine: Rc<Engine>,
     history: Rc<RefCell<HistoryStore>>,
-    config: Rc<Config>,
+    config: Rc<RefCell<Config>>,
 ) -> gtk::ApplicationWindow {
     let window = gtk::ApplicationWindow::builder()
         .application(app)
@@ -152,12 +156,41 @@ pub fn build(
     separator.set_margin_top(6);
     separator.set_margin_bottom(6);
 
+    let mode_label = gtk::Label::new(Some("Modo de historial"));
+    mode_label.add_css_class("owwrs-menu-section");
+    mode_label.set_xalign(0.0);
+
+    let history_persistent = menu_check_item("Guardar historial");
+    let history_session = menu_check_item("Solo esta sesión");
+    let history_disabled = menu_check_item("No guardar historial");
+    history_session.set_group(Some(&history_persistent));
+    history_disabled.set_group(Some(&history_persistent));
+
+    match config.borrow().history_mode {
+        HistoryMode::Persistent => history_persistent.set_active(true),
+        HistoryMode::Session => history_session.set_active(true),
+        HistoryMode::Disabled => history_disabled.set_active(true),
+    }
+
+    let clear_history_button = menu_button_item("Borrar historial…");
+    clear_history_button.add_css_class("owwrs-menu-danger");
+
+    let bottom_separator = gtk::Separator::new(gtk::Orientation::Horizontal);
+    bottom_separator.set_margin_top(6);
+    bottom_separator.set_margin_bottom(6);
+
     let quit_button = menu_button_item("Salir");
 
     menu_box.append(&menu_new_tab);
     menu_box.append(&history_label);
     menu_box.append(&history_scroll);
     menu_box.append(&separator);
+    menu_box.append(&mode_label);
+    menu_box.append(&history_persistent);
+    menu_box.append(&history_session);
+    menu_box.append(&history_disabled);
+    menu_box.append(&clear_history_button);
+    menu_box.append(&bottom_separator);
     menu_box.append(&quit_button);
     popover.set_child(Some(&menu_box));
     popover.set_parent(&menu_button);
@@ -241,6 +274,10 @@ pub fn build(
         menu_new_tab,
         popover,
         history_list,
+        history_persistent,
+        history_session,
+        history_disabled,
+        clear_history_button,
         quit_button,
         engine,
         history,
@@ -262,7 +299,7 @@ fn wire(ui: &Rc<Ui>) {
     connect_click(ui, &ui.forward, |ui| ui.go_forward());
     connect_click(ui, &ui.reload, |ui| ui.reload_or_stop());
     connect_click(ui, &ui.home, |ui| {
-        let target = ui.config.homepage.clone();
+        let target = ui.config.borrow().homepage.clone();
         ui.navigate(if target.is_empty() {
             "about:blank"
         } else {
@@ -273,6 +310,12 @@ fn wire(ui: &Rc<Ui>) {
     connect_click(ui, &ui.menu_new_tab, |ui| {
         ui.popover.popdown();
         Ui::add_tab(ui, None);
+    });
+    connect_history_mode(ui, &ui.history_persistent, HistoryMode::Persistent);
+    connect_history_mode(ui, &ui.history_session, HistoryMode::Session);
+    connect_history_mode(ui, &ui.history_disabled, HistoryMode::Disabled);
+    connect_click(ui, &ui.clear_history_button, |ui| {
+        ui.confirm_clear_history();
     });
     connect_click(ui, &ui.quit_button, |ui| {
         if let Some(window) = ui.window.upgrade() {
@@ -321,6 +364,17 @@ where
     button.connect_clicked(move |_| {
         if let Some(ui) = weak.upgrade() {
             action(&ui);
+        }
+    });
+}
+
+fn connect_history_mode(ui: &Rc<Ui>, button: &gtk::CheckButton, mode: HistoryMode) {
+    let weak = Rc::downgrade(ui);
+    button.connect_toggled(move |button| {
+        if button.is_active()
+            && let Some(ui) = weak.upgrade()
+        {
+            ui.set_history_mode(mode);
         }
     });
 }
@@ -384,7 +438,8 @@ impl Ui {
 
     fn navigate(&self, input: &str) {
         if let Some(webview) = self.current_webview() {
-            let uri = url::normalize(input, &self.config.search_engine);
+            let search_engine = self.config.borrow().search_engine.clone();
+            let uri = url::normalize(input, &search_engine);
             webview.load_uri(&uri);
         }
     }

@@ -14,7 +14,7 @@ use crate::ui;
 
 pub const APP_ID: &str = "io.github.owwrs.Owwrs";
 
-type Services = (Rc<Config>, Rc<Engine>, Rc<RefCell<HistoryStore>>);
+type Services = (Rc<RefCell<Config>>, Rc<Engine>, Rc<RefCell<HistoryStore>>);
 
 pub fn run() -> glib::ExitCode {
     let (config, engine, history) = match services() {
@@ -57,11 +57,15 @@ fn load_styles() {
 }
 
 fn services() -> Result<Services> {
-    let config = Rc::new(Config::load()?);
-    let engine = Rc::new(Engine::new(&config)?);
+    let config = Rc::new(RefCell::new(Config::load()?));
+    let engine = Rc::new(Engine::new(&config.borrow())?);
 
     let history_path = glib::user_data_dir().join("owwrs").join("history.db");
-    let history = Rc::new(RefCell::new(HistoryStore::open(&history_path)?));
+    let history_mode = config.borrow().history_mode;
+    let history = Rc::new(RefCell::new(HistoryStore::open(
+        &history_path,
+        history_mode,
+    )?));
 
     if let Ok(entries) = history.borrow().recent(1) {
         info!("historial cargado ({} entrada(s) recientes)", entries.len());

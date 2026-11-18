@@ -128,7 +128,8 @@ impl Ui {
 
         self.select_tab(&webview);
 
-        let target = initial.unwrap_or(&self.config.homepage);
+        let homepage = self.config.borrow().homepage.clone();
+        let target = initial.unwrap_or(&homepage);
         if target.is_empty() || target == "about:blank" {
             self.entry.grab_focus();
         }

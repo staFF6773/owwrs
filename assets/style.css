@@ -227,6 +227,19 @@ popover.owwrs-menu > contents {
     background-color: #dbe9f7;
 }
 
+.owwrs-menu-check {
+    color: #202020;
+    padding: 3px 6px;
+}
+
+.owwrs-menu-check:hover {
+    background-color: #dbe9f7;
+}
+
+.owwrs-menu-danger {
+    color: #a40000;
+}
+
 .owwrs-history-scroll {
     background-color: transparent;
     background-image: none;

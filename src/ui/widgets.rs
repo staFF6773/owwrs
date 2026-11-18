@@ -32,3 +32,12 @@ pub(super) fn menu_button_item(label: &str) -> gtk::Button {
     button.add_css_class("owwrs-menu-item");
     button
 }
+
+pub(super) fn menu_check_item(label: &str) -> gtk::CheckButton {
+    let check = gtk::CheckButton::with_label(label);
+    check.set_halign(gtk::Align::Fill);
+    check.set_margin_top(2);
+    check.set_margin_bottom(2);
+    check.add_css_class("owwrs-menu-check");
+    check
+}
