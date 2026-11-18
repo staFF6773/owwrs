@@ -1,3 +1,8 @@
+mod error_page;
+mod menu;
+mod tabs;
+mod widgets;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -9,8 +14,10 @@ use webkit6::prelude::*;
 
 use crate::config::Config;
 use crate::engine::Engine;
-use crate::history::{HistoryEntry, HistoryStore};
+use crate::history::HistoryStore;
 use crate::url;
+
+use widgets::{icon_button, menu_button_item, title_icon};
 
 struct Tab {
     webview: webkit6::WebView,
@@ -369,203 +376,16 @@ fn wire_keyboard(ui: &Rc<Ui>) {
 }
 
 impl Ui {
-    fn add_tab(self: &Rc<Self>, initial: Option<&str>) {
-        let webview = self.engine.create_webview();
-        let id = self.next_id.get();
-        self.next_id.set(id + 1);
-
-        let title_label = gtk::Label::new(Some("Nueva pestaña"));
-        title_label.add_css_class("owwrs-tab-title");
-        title_label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-        title_label.set_max_width_chars(28);
-        title_label.set_xalign(0.0);
-
-        let close = gtk::Button::from_icon_name("window-close-symbolic");
-        close.add_css_class("owwrs-tab-close");
-        close.set_focus_on_click(false);
-        close.set_tooltip_text(Some("Cerrar pestaña"));
-
-        let container = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-        container.add_css_class("owwrs-tab");
-        container.append(&title_label);
-        container.append(&close);
-
-        let gesture = gtk::GestureClick::new();
-        gesture.set_button(1);
-        {
-            let webview = webview.clone();
-            let weak = Rc::downgrade(self);
-            gesture.connect_released(move |gesture, _, _, _| {
-                gesture.set_state(gtk::EventSequenceState::Claimed);
-                if let Some(ui) = weak.upgrade() {
-                    ui.select_tab(&webview);
-                }
-            });
-        }
-        container.add_controller(gesture);
-
-        {
-            let webview = webview.clone();
-            let weak = Rc::downgrade(self);
-            close.connect_clicked(move |_| {
-                if let Some(ui) = weak.upgrade() {
-                    ui.close_tab(&webview);
-                }
-            });
-        }
-
-        let previous = self.tabs.borrow().last().map(|tab| tab.container.clone());
-        self.tab_box
-            .insert_child_after(&container, previous.as_ref());
-        self.stack.add_named(&webview, Some(&format!("tab-{id}")));
-        self.tabs.borrow_mut().push(Tab {
-            webview: webview.clone(),
-            container,
-        });
-
-        {
-            let weak_label = title_label.downgrade();
-            let weak = Rc::downgrade(self);
-            webview.connect_title_notify(move |webview| {
-                let title = webview
-                    .title()
-                    .map(|title| title.to_string())
-                    .unwrap_or_default();
-                let title = if title.is_empty() {
-                    "Nueva pestaña".to_string()
-                } else {
-                    title
-                };
-                if let Some(label) = weak_label.upgrade() {
-                    label.set_text(&title);
-                }
-                if let Some(ui) = weak.upgrade() {
-                    ui.sync();
-                }
-            });
-        }
-
-        {
-            let weak = Rc::downgrade(self);
-            webview.connect_uri_notify(move |_| {
-                if let Some(ui) = weak.upgrade() {
-                    ui.sync();
-                }
-            });
-        }
-
-        {
-            let weak = Rc::downgrade(self);
-            webview.connect_load_changed(move |webview, event| {
-                if let Some(ui) = weak.upgrade() {
-                    if event == webkit6::LoadEvent::Finished {
-                        ui.record_history(webview);
-                    }
-                    ui.sync();
-                }
-            });
-        }
-
-        {
-            let weak = Rc::downgrade(self);
-            webview.connect_estimated_load_progress_notify(move |_| {
-                if let Some(ui) = weak.upgrade() {
-                    ui.sync();
-                }
-            });
-        }
-
-        {
-            let weak = Rc::downgrade(self);
-            webview.connect_load_failed(move |webview, _, failing_uri, error| {
-                let html = error_page(failing_uri, &error.to_string());
-                webview.load_html(&html, None);
-                if let Some(ui) = weak.upgrade() {
-                    ui.sync();
-                }
-                true
-            });
-        }
-
-        self.select_tab(&webview);
-
-        let target = initial.unwrap_or(&self.config.homepage);
-        if target.is_empty() || target == "about:blank" {
-            self.entry.grab_focus();
-        }
-        webview.load_uri(if target.is_empty() {
-            "about:blank"
-        } else {
-            target
-        });
-        self.sync();
-    }
-
     fn current_webview(&self) -> Option<webkit6::WebView> {
         self.stack
             .visible_child()
             .and_then(|widget| widget.downcast::<webkit6::WebView>().ok())
     }
 
-    fn select_tab(&self, webview: &webkit6::WebView) {
-        self.stack.set_visible_child(webview);
-        for tab in self.tabs.borrow().iter() {
-            if tab.webview == *webview {
-                tab.container.add_css_class("owwrs-tab-active");
-            } else {
-                tab.container.remove_css_class("owwrs-tab-active");
-            }
-        }
-        self.sync();
-    }
-
-    fn close_tab(&self, webview: &webkit6::WebView) {
-        let index = self
-            .tabs
-            .borrow()
-            .iter()
-            .position(|tab| tab.webview == *webview);
-
-        let Some(index) = index else {
-            return;
-        };
-
-        let active = self
-            .stack
-            .visible_child()
-            .as_ref()
-            .is_some_and(|widget| widget == webview.upcast_ref::<gtk::Widget>());
-
-        let tab = self.tabs.borrow_mut().remove(index);
-        self.tab_box.remove(&tab.container);
-        self.stack.remove(&tab.webview);
-
-        if self.tabs.borrow().is_empty() {
-            if let Some(window) = self.window.upgrade() {
-                window.close();
-            }
-            return;
-        }
-
-        if active {
-            let next = index.min(self.tabs.borrow().len() - 1);
-            let target = self.tabs.borrow()[next].webview.clone();
-            self.select_tab(&target);
-        } else {
-            self.sync();
-        }
-    }
-
     fn navigate(&self, input: &str) {
         if let Some(webview) = self.current_webview() {
             let uri = url::normalize(input, &self.config.search_engine);
             webview.load_uri(&uri);
-        }
-    }
-
-    fn close_current_tab(&self) {
-        if let Some(webview) = self.current_webview() {
-            self.close_tab(&webview);
         }
     }
 
@@ -604,36 +424,6 @@ impl Ui {
 
         if let Err(error) = self.history.borrow().record(uri.as_str(), title.as_str()) {
             warn!("no se pudo guardar el historial: {error}");
-        }
-    }
-
-    fn refresh_history_menu(self: &Rc<Self>) {
-        while let Some(child) = self.history_list.first_child() {
-            self.history_list.remove(&child);
-        }
-
-        let entries = self.history.borrow().recent(8).unwrap_or_default();
-
-        if entries.is_empty() {
-            let label = gtk::Label::new(Some("Sin historial todavía"));
-            label.add_css_class("owwrs-muted");
-            label.set_margin_top(6);
-            label.set_margin_bottom(6);
-            self.history_list.append(&label);
-            return;
-        }
-
-        for entry in entries {
-            let button = history_button(&entry);
-            let weak = Rc::downgrade(self);
-            let target = entry.url.clone();
-            button.connect_clicked(move |_| {
-                if let Some(ui) = weak.upgrade() {
-                    ui.navigate(&target);
-                    ui.popover.popdown();
-                }
-            });
-            self.history_list.append(&button);
         }
     }
 
@@ -686,100 +476,4 @@ impl Ui {
             window.set_title(Some(title));
         }
     }
-}
-
-fn title_icon() -> Option<gtk::Image> {
-    let bytes =
-        glib::Bytes::from_static(include_bytes!("../data/icons/hicolor/48x48/apps/owwrs.png"));
-    let texture = gtk::gdk::Texture::from_bytes(&bytes).ok()?;
-    let icon = gtk::Image::from_paintable(Some(&texture));
-    icon.set_pixel_size(20);
-    icon.set_valign(gtk::Align::Center);
-    icon.add_css_class("owwrs-title-icon");
-    Some(icon)
-}
-
-fn icon_button(icon: &str, tooltip: &str) -> gtk::Button {
-    let button = gtk::Button::from_icon_name(icon);
-    button.set_tooltip_text(Some(tooltip));
-    button.set_focus_on_click(false);
-    button.add_css_class("owwrs-nav-button");
-    button
-}
-
-fn menu_button_item(label: &str) -> gtk::Button {
-    let label = gtk::Label::new(Some(label));
-    label.set_xalign(0.0);
-
-    let button = gtk::Button::new();
-    button.set_child(Some(&label));
-    button.set_halign(gtk::Align::Fill);
-    button.add_css_class("owwrs-menu-item");
-    button
-}
-
-fn history_button(entry: &HistoryEntry) -> gtk::Button {
-    let title = if entry.title.is_empty() {
-        &entry.url
-    } else {
-        &entry.title
-    };
-
-    let label = gtk::Label::new(Some(title));
-    label.set_xalign(0.0);
-    label.set_ellipsize(gtk::pango::EllipsizeMode::End);
-    label.set_max_width_chars(40);
-
-    let button = gtk::Button::new();
-    button.set_child(Some(&label));
-    button.set_halign(gtk::Align::Fill);
-    button.set_tooltip_text(Some(&entry.url));
-    button.add_css_class("owwrs-history-item");
-    button
-}
-
-fn error_page(uri: &str, message: &str) -> String {
-    format!(
-        r#"<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<title>Error de carga</title>
-<style>
-  body {{
-    background: #f0f0f0;
-    color: #202020;
-    font-family: "Liberation Sans", "DejaVu Sans", sans-serif;
-    margin: 0;
-    display: grid;
-    place-items: center;
-    min-height: 100vh;
-  }}
-  main {{ max-width: 44rem; padding: 2rem; }}
-  h1 {{ font-weight: 600; }}
-  code {{ color: #0b57a4; word-break: break-all; }}
-  .hint {{ color: #666; }}
-</style>
-</head>
-<body>
-<main>
-  <h1>No se pudo cargar la página</h1>
-  <p class="hint">{message}</p>
-  <p><code>{uri}</code></p>
-  <p class="hint">Comprueba la dirección y tu conexión, o pulsa Atrás para volver.</p>
-</main>
-</body>
-</html>"#,
-        message = html_escape(message),
-        uri = html_escape(uri),
-    )
-}
-
-fn html_escape(input: &str) -> String {
-    input
-        .replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-        .replace('\'', "&#39;")
 }

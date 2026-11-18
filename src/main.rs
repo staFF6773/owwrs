@@ -2,9 +2,8 @@ mod app;
 mod config;
 mod engine;
 mod history;
-mod privacy;
+mod ui;
 mod url;
-mod window;
 
 use gtk4::glib;
 use tracing_subscriber::EnvFilter;

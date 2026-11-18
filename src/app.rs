@@ -10,7 +10,7 @@ use tracing::info;
 use crate::config::Config;
 use crate::engine::Engine;
 use crate::history::HistoryStore;
-use crate::window;
+use crate::ui;
 
 pub const APP_ID: &str = "io.github.owwrs.Owwrs";
 
@@ -35,7 +35,7 @@ pub fn run() -> glib::ExitCode {
             return;
         }
 
-        let window = window::build(app, engine.clone(), history.clone(), config.clone());
+        let window = ui::build(app, engine.clone(), history.clone(), config.clone());
         window.present();
     });
 
@@ -45,7 +45,7 @@ pub fn run() -> glib::ExitCode {
 
 fn load_styles() {
     let provider = gtk::CssProvider::new();
-    provider.load_from_string(include_str!("style.css"));
+    provider.load_from_string(include_str!("../assets/style.css"));
 
     if let Some(display) = gtk::gdk::Display::default() {
         gtk::style_context_add_provider_for_display(

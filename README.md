@@ -1,7 +1,7 @@
 # Owwrs
 
 <p align="center">
-  <img src="icon.png" alt="Icono de Owwrs" width="192">
+  <img src="assets/icon.png" alt="Icono de Owwrs" width="192">
 </p>
 
 Navegador ligero y nativo para Linux, escrito en Rust. Usa **GTK4** para la
@@ -119,16 +119,27 @@ se introduce una consulta.
 ## Estructura
 
 ```text
+assets/
+├── icon.png       Icono de origen para la documentación
+└── style.css      Estética clásica inspirada en Firefox 33
+data/
+├── owwrs.desktop  Entrada de escritorio
+└── icons/         Iconos instalables en hicolor
 src/
-├── main.rs      Arranque y logging local
-├── app.rs       Aplicación GTK, servicios y carga de estilos
-├── style.css    Estética clásica inspirada en Firefox 33
-├── window.rs    Ventana, pestañas, barra y atajos
-├── engine.rs    Sesión de WebKit y creación de WebViews
-├── privacy.rs   Ajustes de privacidad del motor
-├── config.rs    Configuración TOML
-├── history.rs   Historial SQLite
-└── url.rs       Normalización de entradas
+├── main.rs        Arranque y logging local
+├── app.rs         Aplicación GTK, servicios y carga de estilos
+├── config.rs      Configuración TOML
+├── history.rs     Historial SQLite
+├── url.rs         Normalización de entradas
+├── engine/
+│   ├── mod.rs     Sesión de WebKit y creación de WebViews
+│   └── privacy.rs Ajustes de privacidad del motor
+└── ui/
+    ├── mod.rs     Ventana, wiring, atajos y sincronización
+    ├── tabs.rs    Pestañas y eventos de WebKit
+    ├── menu.rs    Menú y historial reciente
+    ├── widgets.rs Botones e iconos reutilizables
+    └── error_page.rs Página local de error
 ```
 
 ## Limitaciones conocidas

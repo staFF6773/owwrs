@@ -1,3 +1,5 @@
+mod privacy;
+
 use std::path::Path;
 
 use anyhow::{Context, Result};
@@ -5,7 +7,6 @@ use gtk4::glib;
 use webkit6::prelude::*;
 
 use crate::config::Config;
-use crate::privacy;
 
 pub struct Engine {
     session: webkit6::NetworkSession,
