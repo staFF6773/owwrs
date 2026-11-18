@@ -140,6 +140,7 @@ data/
 src/
 ├── main.rs        Arranque y logging local
 ├── app.rs         Aplicación GTK, servicios y carga de estilos
+├── compat.rs      Ajustes automáticos para GPUs NVIDIA
 ├── config.rs      Configuración TOML
 ├── history.rs     Historial SQLite y modos de guardado
 ├── url.rs         Normalización de entradas
@@ -159,8 +160,16 @@ src/
 - WebKitGTK no incluye DRM/Widevine de serie. Los vídeos normales de
   YouTube funcionan con los plugins de GStreamer, pero el contenido
   protegido (películas, alquileres, algunos catálogos) no se reproducirá.
-- En GPUs NVIDIA o máquinas virtuales puede ser necesario ejecutar con
-  `WEBKIT_DISABLE_DMABUF_RENDERER=1`.
+- En GPUs NVIDIA, Owwrs activa automáticamente
+  `WEBKIT_DMABUF_RENDERER_FORCE_SHM=1`, `WEBKIT_GST_DISABLE_GL_SINK=1` y usa
+  decodificación de vídeo software para evitar ventanas en blanco y vídeo verde.
+  El sink GL se desactiva porque WebKitGTK 2.54 renderiza mal los frames NV12
+  (H.264/H.265); el vídeo se convierte a BGRA por CPU. `OWWRS_SOFTWARE_VIDEO=0`
+  recupera la decodificación hardware y el sink GL (puede reintroducir el verde),
+  y `OWWRS_COMPAT=0` desactiva todos los ajustes. Si defines
+  `WEBKIT_GST_DISABLE_GL_SINK` o `WEBKIT_GST_CUSTOM_VIDEO_SINK`, Owwrs respeta
+  tu valor. No uses `WEBKIT_DISABLE_DMABUF_RENDERER=1` con WebKitGTK >= 2.52:
+  puede cerrar la aplicación.
 - El sandbox de WebKit necesita `bubblewrap` y namespaces de usuario.
 - `target=_blank` y `window.open` se bloquean en el MVP; se abrirán en
   pestañas nuevas en una versión posterior.

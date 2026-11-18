@@ -1,4 +1,5 @@
 mod app;
+mod compat;
 mod config;
 mod engine;
 mod history;
@@ -15,6 +16,8 @@ fn main() -> glib::ExitCode {
         )
         .with_writer(std::io::stderr)
         .init();
+
+    compat::apply();
 
     glib::set_application_name("Owwrs");
     glib::set_prgname(Some("owwrs"));
