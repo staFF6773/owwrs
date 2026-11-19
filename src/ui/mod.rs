@@ -1,5 +1,6 @@
 mod error_page;
 mod menu;
+pub mod new_tab;
 mod tabs;
 mod widgets;
 
@@ -13,22 +14,28 @@ use tracing::warn;
 use webkit6::prelude::*;
 
 use crate::config::{Config, HistoryMode};
-use crate::engine::{Engine, Guard};
+use crate::engine::{self, Engine, Guard};
 use crate::history::HistoryStore;
 use crate::url;
 
 use widgets::{icon_button, menu_button_item, menu_check_item, title_icon};
+
+/// Número de mosaicos de la página de nueva pestaña.
+const NEW_TAB_TILES: usize = 8;
 
 struct Tab {
     webview: webkit6::WebView,
     container: gtk::Box,
 }
 
-struct Ui {
+pub(crate) struct Ui {
     window: glib::WeakRef<gtk::ApplicationWindow>,
     stack: gtk::Stack,
     tab_box: gtk::Box,
     tabs: RefCell<Vec<Tab>>,
+    /// Texto escrito en el buscador de la pestaña visible; la barra de
+    /// direcciones lo muestra mientras la página es la de nueva pestaña.
+    new_tab_input: RefCell<String>,
     next_id: Cell<u64>,
     title_label: gtk::Label,
     entry: gtk::Entry,
@@ -272,6 +279,7 @@ pub fn build(
         stack,
         tab_box,
         tabs: RefCell::new(Vec::new()),
+        new_tab_input: RefCell::new(String::new()),
         next_id: Cell::new(1),
         title_label,
         entry,
@@ -314,7 +322,7 @@ fn wire(ui: &Rc<Ui>) {
     connect_click(ui, &ui.home, |ui| {
         let target = ui.config.borrow().homepage.clone();
         ui.navigate(if target.is_empty() {
-            "about:blank"
+            new_tab::URI
         } else {
             &target
         });
@@ -460,17 +468,50 @@ fn wire_keyboard(ui: &Rc<Ui>) {
 }
 
 impl Ui {
+    /// Carga la página de nueva pestaña con los sitios más visitados del
+    /// historial. Se sirve como HTML porque el esquema `owwrs://` no conoce
+    /// la interfaz ni el historial.
+    fn open_new_tab(&self, webview: &webkit6::WebView) {
+        let entries = self.history.borrow().top_sites(NEW_TAB_TILES);
+        if let Err(error) = &entries {
+            warn!("no se pudieron leer los sitios más visitados: {error}");
+        }
+        let tiles: Vec<new_tab::Tile> = entries
+            .unwrap_or_default()
+            .into_iter()
+            .map(|entry| new_tab::Tile {
+                title: entry.title,
+                uri: entry.url,
+            })
+            .collect();
+        webview.load_html(&new_tab::page(&tiles), Some(new_tab::URI));
+    }
+
+    /// El buscador de la página de nueva pestaña escribe en la barra de
+    /// direcciones.
+    pub(crate) fn show_edited_address(&self, text: &str) {
+        *self.new_tab_input.borrow_mut() = text.to_string();
+        if !self.entry.has_focus() {
+            self.entry.set_text(text);
+        }
+    }
+
     fn current_webview(&self) -> Option<webkit6::WebView> {
         self.stack
             .visible_child()
             .and_then(|widget| widget.downcast::<webkit6::WebView>().ok())
     }
 
-    fn navigate(&self, input: &str) {
+    pub(crate) fn navigate(&self, input: &str) {
         if let Some(webview) = self.current_webview() {
-            let search_engine = self.config.borrow().search_engine.clone();
-            let uri = url::normalize(input, &search_engine);
-            webview.load_uri(&uri);
+            let target = if input.trim().is_empty() {
+                new_tab::URI.to_string()
+            } else {
+                let search_engine = self.config.borrow().search_engine.clone();
+                url::normalize(input, &search_engine)
+            };
+            self.new_tab_input.borrow_mut().clear();
+            webview.load_uri(&target);
         }
     }
 
@@ -506,6 +547,9 @@ impl Ui {
         let (Some(uri), Some(title)) = (webview.uri(), webview.title()) else {
             return;
         };
+        if engine::is_internal(&uri) {
+            return;
+        }
 
         if let Err(error) = self.history.borrow().record(uri.as_str(), title.as_str()) {
             warn!("no se pudo guardar el historial: {error}");
@@ -522,9 +566,15 @@ impl Ui {
             return;
         };
 
+        let on_new_tab = webview.uri().as_deref() == Some(new_tab::URI);
         if !self.entry.has_focus() {
-            self.entry
-                .set_text(webview.uri().as_deref().unwrap_or_default());
+            if on_new_tab {
+                let text = self.new_tab_input.borrow().clone();
+                self.entry.set_text(&text);
+            } else {
+                self.entry
+                    .set_text(webview.uri().as_deref().unwrap_or_default());
+            }
         }
 
         self.back.set_sensitive(webview.can_go_back());

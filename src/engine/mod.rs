@@ -1,7 +1,10 @@
 mod card;
 mod interceptor;
+pub mod internal;
 mod privacy;
 mod redirects;
+
+pub use internal::is_internal;
 
 use std::path::Path;
 use std::rc::Rc;
@@ -11,6 +14,7 @@ use gtk4::glib;
 use webkit6::prelude::*;
 
 use crate::config::Config;
+use crate::ui::Ui;
 
 pub use interceptor::Guard;
 
@@ -57,14 +61,14 @@ impl Engine {
         })
     }
 
-    pub fn create_webview(&self, redirects: &Rc<Guard>) -> webkit6::WebView {
+    pub fn create_webview(&self, ui: &Rc<Ui>, redirects: &Rc<Guard>) -> webkit6::WebView {
         let settings = webkit6::Settings::new();
         privacy::apply_settings(&settings, self.user_agent.as_deref());
 
         let webview = webkit6::WebView::builder()
             .settings(&settings)
             .network_session(&self.session)
-            .user_content_manager(&webkit6::UserContentManager::new())
+            .user_content_manager(&internal::user_content_manager(ui))
             .build();
 
         webview.connect_permission_request(|_, request| {

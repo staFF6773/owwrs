@@ -8,8 +8,8 @@ use super::error_page::error_page;
 use super::{Tab, Ui};
 
 impl Ui {
-    pub(super) fn add_tab(self: &Rc<Self>, initial: Option<&str>) {
-        let webview = self.engine.create_webview(&self.redirects);
+    pub(crate) fn add_tab(self: &Rc<Self>, initial: Option<&str>) {
+        let webview = self.engine.create_webview(self, &self.redirects);
         let id = self.next_id.get();
         self.next_id.set(id + 1);
 
@@ -141,14 +141,12 @@ impl Ui {
 
         let homepage = self.config.borrow().homepage.clone();
         let target = initial.unwrap_or(&homepage);
-        if target.is_empty() || target == "about:blank" {
+        if target.trim().is_empty() || target == "about:blank" {
             self.entry.grab_focus();
-        }
-        webview.load_uri(if target.is_empty() {
-            "about:blank"
+            self.open_new_tab(&webview);
         } else {
-            target
-        });
+            webview.load_uri(target);
+        }
         self.sync();
     }
 

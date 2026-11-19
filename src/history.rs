@@ -3,6 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
+use url::Url;
 
 use crate::config::HistoryMode;
 
@@ -98,6 +99,51 @@ impl HistoryStore {
         })?;
 
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// Sitios http(s) más visitados, uno por dominio, para los mosaicos de la
+    /// página de nueva pestaña.
+    pub fn top_sites(&self, limit: usize) -> Result<Vec<HistoryEntry>> {
+        let mut statement = self.conn.prepare(
+            "SELECT url, title, visit_count FROM history
+             WHERE url LIKE 'http://%' OR url LIKE 'https://%'
+             ORDER BY visit_count DESC, last_visit DESC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
+        })?;
+
+        let mut sites: Vec<(String, HistoryEntry)> = Vec::new();
+        for row in rows {
+            let (url, title, _) = row?;
+            let Some(host) = Url::parse(&url)
+                .ok()
+                .and_then(|parsed| parsed.host_str().map(str::to_string))
+            else {
+                continue;
+            };
+            if host.starts_with("127.") || host == "localhost" || host == "[::1]" {
+                continue;
+            }
+            if sites.iter().any(|(seen, _)| *seen == host) {
+                continue;
+            }
+            let title = if title.trim().is_empty() {
+                host.clone()
+            } else {
+                title
+            };
+            sites.push((host, HistoryEntry { url, title }));
+            if sites.len() == limit {
+                break;
+            }
+        }
+
+        Ok(sites.into_iter().map(|(_, entry)| entry).collect())
     }
 
     pub fn clear(&self) -> Result<()> {
@@ -214,6 +260,32 @@ mod tests {
         }
 
         cleanup(&path);
+    }
+
+    #[test]
+    fn top_sites_lists_each_domain_once_by_visits() {
+        let path = temp_path("top-sites");
+        let store = HistoryStore::open(&path, HistoryMode::Session).expect("historial en memoria");
+
+        for _ in 0..3 {
+            store.record("https://example.com/a", "Ejemplo").unwrap();
+        }
+        store.record("https://example.com/b", "Otra").unwrap();
+        store.record("https://ejemplo.net/", "Otro sitio").unwrap();
+        store.record("https://old.example.org/", "").unwrap();
+
+        let sites = store.top_sites(8).unwrap();
+        let urls: Vec<&str> = sites.iter().map(|site| site.url.as_str()).collect();
+        assert_eq!(
+            urls,
+            [
+                "https://example.com/a",
+                "https://ejemplo.net/",
+                "https://old.example.org/",
+            ]
+        );
+        assert_eq!(sites[2].title, "old.example.org");
+        assert_eq!(store.top_sites(2).unwrap().len(), 2);
     }
 
     #[test]

@@ -19,6 +19,7 @@ Base funcional (MVP):
 - Atrás, adelante, recargar/detener, inicio y progreso de carga.
 - Historial local en SQLite con modos persistente, solo sesión y desactivado.
 - Atajos de teclado.
+- Página local de nueva pestaña con buscador y mosaicos de sitios visitados.
 - Aviso y permiso antes de seguir redirecciones a otros sitios.
 - Página local de error.
 - Configuración TOML en el directorio XDG del usuario.
@@ -43,6 +44,23 @@ redirigir** del menú (☰) permite desactivarlo.
 WebKitGTK no permite interceptar las navegaciones que el documento inicia
 por JavaScript: no deja redefinir `location`. Por eso, en esos casos la
 tarjeta se muestra en el destino en lugar de frenar la carga.
+
+## Nueva pestaña
+
+Las pestañas nuevas, el botón de inicio y una barra de direcciones vacía
+abren `owwrs://nueva`, una página local con la estética de Firefox 33:
+
+- Icono de Owwrs junto al nombre, con Fira Sans incrustada para conservar la
+  tipografía de las páginas internas de Firefox 33.
+- Campo de búsqueda centrado. Lo que se escribe se vuelca en la barra de
+  direcciones y se resuelve con la misma normalización (dirección o
+  búsqueda), sin hacer peticiones a ningún servidor.
+- Mosaicos con los ocho sitios más visitados del historial local, uno por
+  dominio. Si el historial está vacío o desactivado no se muestran.
+- Clic con el botón central en un mosaico abre el sitio en una pestaña nueva.
+
+Los mosaicos salen de `history.db`, así que desaparecen con **Borrar
+historial…**. La página no se guarda en el historial ni usa cookies.
 
 ## Requisitos
 
@@ -156,7 +174,8 @@ se introduce una consulta.
 ```text
 assets/
 ├── icon.png       Icono de origen para la documentación
-└── style.css      Estética clásica inspirada en Firefox 33
+├── style.css      Estética clásica inspirada en Firefox 33
+└── fonts/         Fira Sans (WOFF2) y su licencia OFL para la página local
 data/
 ├── owwrs.desktop  Entrada de escritorio
 └── icons/         Iconos instalables en hicolor
@@ -169,6 +188,7 @@ src/
 ├── url.rs         Normalización de entradas
 ├── engine/
 │   ├── mod.rs       Sesión de WebKit y creación de WebViews
+│   ├── internal.rs  Canal del buscador de la nueva pestaña
 │   ├── interceptor.rs Aviso de redirecciones y decisión
 │   ├── card.rs      Tarjeta de aviso dentro de la página
 │   ├── redirects.rs Comparación de sitios y códigos de redirección
@@ -178,6 +198,7 @@ src/
     ├── tabs.rs    Pestañas y eventos de WebKit
     ├── menu.rs    Menú, modos de historial y borrado
     ├── widgets.rs Botones e iconos reutilizables
+    ├── new_tab.rs Página local de nueva pestaña
     └── error_page.rs Página local de error
 ```
 
@@ -202,4 +223,5 @@ src/
 
 ## Licencia
 
-MIT.
+MIT. La tipografía Fira Sans incluida en `assets/fonts/` se distribuye bajo
+la SIL Open Font License 1.1 (ver `assets/fonts/OFL.txt`).
