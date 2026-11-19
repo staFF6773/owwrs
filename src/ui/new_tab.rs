@@ -5,6 +5,18 @@ use gtk4::glib;
 /// Dirección interna de la página de nueva pestaña.
 pub const URI: &str = "owwrs://nueva";
 
+/// Comprueba si un URI apunta a la página local, aunque WebKit lo
+/// canonicalice añadiendo una barra final o un fragmento.
+pub fn is_uri(uri: &str) -> bool {
+    matches!(
+        url::Url::parse(uri),
+        Ok(parsed)
+            if parsed.scheme() == "owwrs"
+                && parsed.host_str() == Some("nueva")
+                && (parsed.path().is_empty() || parsed.path() == "/")
+    )
+}
+
 /// Título y destino de un mosaico.
 pub struct Tile {
     pub title: String,
@@ -311,6 +323,15 @@ mod tests {
         let html = page(&[]);
         assert!(html.contains("id=\"search\""));
         assert!(html.contains("<div class=\"tiles\">"));
+    }
+
+    #[test]
+    fn recognises_canonical_new_tab_uris() {
+        assert!(is_uri(URI));
+        assert!(is_uri("owwrs://nueva/"));
+        assert!(is_uri("owwrs://nueva/#search"));
+        assert!(!is_uri("owwrs://otra"));
+        assert!(!is_uri("https://nueva/"));
     }
 
     #[test]

@@ -20,7 +20,7 @@ Base funcional (MVP):
 - Historial local en SQLite con modos persistente, solo sesión y desactivado.
 - Atajos de teclado.
 - Página local de nueva pestaña con buscador y mosaicos de sitios visitados.
-- Aviso y permiso antes de seguir redirecciones a otros sitios.
+- Aviso de redirecciones automáticas hacia otros sitios.
 - Página local de error.
 - Configuración TOML en el directorio XDG del usuario.
 
@@ -29,17 +29,19 @@ modo privado por ventana, lector de PDF y empaquetado Flatpak.
 
 ## Redirecciones
 
-Owwrs avisa cuando una redirección lleva a otro sitio:
+Owwrs avisa cuando una redirección automática lleva a otro sitio:
 
 - Respuestas HTTP `301`, `302`, `303`, `307` y `308` de la página principal.
 - Redirecciones escritas en JavaScript (`location.href`, `location.assign` y
   `location.replace`).
 - `location.replace` con carga automática y `<meta http-equiv="refresh">`.
 
-Las navegaciones dentro del mismo dominio no avisan. El aviso aparece como
-una tarjeta sobre la página con el origen y el destino, y botones para
-volver con **Atrás** o quedarse. La opción **Pedir permiso antes de
-redirigir** del menú (☰) permite desactivarlo.
+Las navegaciones dentro del mismo dominio no avisan. Tampoco avisan las
+redirecciones que forman parte de una navegación iniciada por el usuario,
+como al pulsar un resultado de búsqueda. El aviso aparece como una tarjeta
+sobre la página con el origen y botones para volver con **Atrás** o quedarse.
+La opción **Avisar de redirecciones a otros sitios** del menú (☰) permite
+desactivarlo.
 
 WebKitGTK no permite interceptar las navegaciones que el documento inicia
 por JavaScript: no deja redefinir `location`. Por eso, en esos casos la
@@ -158,7 +160,7 @@ ocurre con el historial.
 - Sin dependencias de analítica ni envío de datos a terceros.
 - Registros solo locales, por `stderr`.
 - Cookies de terceros bloqueadas y ITP de WebKit activado.
-- Permiso explícito antes de seguir redirecciones hacia otros sitios.
+- Aviso de redirecciones automáticas hacia otros sitios.
 - Permisos de cámara, micrófono, geolocalización y notificaciones denegados.
 - WebRTC, MediaStream y EME/DRM desactivados.
 - Sin sugerencias de búsqueda remotas ni autocompletado en red.

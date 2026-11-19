@@ -1,15 +1,20 @@
+use std::cell::Cell;
 use std::rc::Rc;
 
 use gtk4 as gtk;
 use gtk4::prelude::*;
 use webkit6::prelude::*;
 
+use crate::engine::Guard;
+
 use super::error_page::error_page;
 use super::{Tab, Ui};
 
 impl Ui {
     pub(crate) fn add_tab(self: &Rc<Self>, initial: Option<&str>) {
-        let webview = self.engine.create_webview(self, &self.redirects);
+        let redirects = Rc::new(Guard::new(Rc::clone(&self.redirects_enabled)));
+        let webview = self.engine.create_webview(self, &redirects);
+        let error_page_loading = Rc::new(Cell::new(false));
         let id = self.next_id.get();
         self.next_id.set(id + 1);
 
@@ -60,6 +65,7 @@ impl Ui {
         self.tabs.borrow_mut().push(Tab {
             webview: webview.clone(),
             container,
+            redirects: Rc::clone(&redirects),
         });
 
         {
@@ -95,11 +101,17 @@ impl Ui {
 
         {
             let weak = Rc::downgrade(self);
+            let redirects = Rc::clone(&redirects);
+            let error_page_loading = Rc::clone(&error_page_loading);
             webview.connect_load_changed(move |webview, event| {
                 if let Some(ui) = weak.upgrade() {
                     if event == webkit6::LoadEvent::Finished {
+                        if error_page_loading.replace(false) {
+                            ui.sync();
+                            return;
+                        }
                         ui.record_history(webview);
-                        ui.redirects.document_loaded(webview);
+                        redirects.document_loaded(webview);
                     }
                     ui.sync();
                 }
@@ -117,6 +129,7 @@ impl Ui {
 
         {
             let weak = Rc::downgrade(self);
+            let error_page_loading = Rc::clone(&error_page_loading);
             webview.connect_load_failed(move |webview, event, failing_uri, error| {
                 // Fase de carga interrumpida por una redirección descartada: el
                 // diálogo de permiso decide y no hay que mostrar un error.
@@ -129,7 +142,18 @@ impl Ui {
                     return true;
                 }
                 let html = error_page(failing_uri, &error.to_string());
-                webview.load_html(&html, None);
+                let content_uri = if failing_uri.trim().is_empty() {
+                    webview
+                        .uri()
+                        .as_deref()
+                        .filter(|uri| !uri.is_empty())
+                        .unwrap_or("about:blank")
+                        .to_string()
+                } else {
+                    failing_uri.to_string()
+                };
+                error_page_loading.set(true);
+                webview.load_alternate_html(&html, &content_uri, Some(&content_uri));
                 if let Some(ui) = weak.upgrade() {
                     ui.sync();
                 }

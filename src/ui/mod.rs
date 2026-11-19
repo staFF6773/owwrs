@@ -8,8 +8,8 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use gtk4 as gtk;
-use gtk4::glib;
 use gtk4::prelude::*;
+use gtk4::{gio, glib};
 use tracing::warn;
 use webkit6::prelude::*;
 
@@ -26,6 +26,7 @@ const NEW_TAB_TILES: usize = 8;
 struct Tab {
     webview: webkit6::WebView,
     container: gtk::Box,
+    redirects: Rc<Guard>,
 }
 
 pub(crate) struct Ui {
@@ -55,7 +56,7 @@ pub(crate) struct Ui {
     clear_history_button: gtk::Button,
     quit_button: gtk::Button,
     block_redirects: gtk::CheckButton,
-    redirects: Rc<Guard>,
+    redirects_enabled: Rc<Cell<bool>>,
     engine: Rc<Engine>,
     history: Rc<RefCell<HistoryStore>>,
     config: Rc<RefCell<Config>>,
@@ -192,7 +193,7 @@ pub fn build(
     privacy_label.add_css_class("owwrs-menu-section");
     privacy_label.set_xalign(0.0);
 
-    let block_redirects = menu_check_item("Pedir permiso antes de redirigir");
+    let block_redirects = menu_check_item("Avisar de redirecciones a otros sitios");
     block_redirects.set_active(config.borrow().block_redirects);
 
     let quit_button = menu_button_item("Salir");
@@ -298,7 +299,7 @@ pub fn build(
         history_disabled,
         clear_history_button,
         quit_button,
-        redirects: Rc::new(Guard::new(block_redirects.is_active())),
+        redirects_enabled: Rc::new(Cell::new(block_redirects.is_active())),
         block_redirects,
         engine,
         history,
@@ -306,6 +307,7 @@ pub fn build(
     });
 
     wire(&ui);
+    register_internal_scheme(&ui);
     Ui::add_tab(&ui, None);
 
     unsafe {
@@ -315,13 +317,35 @@ pub fn build(
     window
 }
 
+/// Sirve `owwrs://nueva` como una navegación normal. Si se usara `load_html`,
+/// WebKit la ocultaría del historial y Atrás acabaría en `about:blank`.
+fn register_internal_scheme(ui: &Rc<Ui>) {
+    let Some(context) = webkit6::WebContext::default() else {
+        warn!("no se pudo obtener el contexto de WebKit");
+        return;
+    };
+    let weak = Rc::downgrade(ui);
+    context.register_uri_scheme("owwrs", move |request| {
+        let Some(ui) = weak.upgrade() else {
+            return;
+        };
+        let bytes = glib::Bytes::from_owned(ui.new_tab_html().into_bytes());
+        let stream = gio::MemoryInputStream::from_bytes(&bytes);
+        request.finish(
+            &stream,
+            bytes.len() as i64,
+            Some("text/html; charset=utf-8"),
+        );
+    });
+}
+
 fn wire(ui: &Rc<Ui>) {
     connect_click(ui, &ui.back, |ui| ui.go_back());
     connect_click(ui, &ui.forward, |ui| ui.go_forward());
     connect_click(ui, &ui.reload, |ui| ui.reload_or_stop());
     connect_click(ui, &ui.home, |ui| {
         let target = ui.config.borrow().homepage.clone();
-        ui.navigate(if target.is_empty() {
+        ui.navigate(if target.trim().is_empty() || target == "about:blank" {
             new_tab::URI
         } else {
             &target
@@ -352,7 +376,10 @@ fn wire(ui: &Rc<Ui>) {
                     warn!("no se pudo guardar la configuración: {error}");
                 }
             }
-            ui.redirects.set_enabled(enabled);
+            ui.redirects_enabled.set(enabled);
+            for tab in ui.tabs.borrow().iter() {
+                tab.redirects.reset();
+            }
         });
     }
     connect_click(ui, &ui.quit_button, |ui| {
@@ -467,11 +494,18 @@ fn wire_keyboard(ui: &Rc<Ui>) {
     }
 }
 
+fn back_item_is_blank(webview: &webkit6::WebView) -> bool {
+    webview
+        .back_forward_list()
+        .and_then(|list| list.back_item())
+        .and_then(|item| item.uri())
+        .is_some_and(|uri| uri == "about:blank")
+}
+
 impl Ui {
-    /// Carga la página de nueva pestaña con los sitios más visitados del
-    /// historial. Se sirve como HTML porque el esquema `owwrs://` no conoce
-    /// la interfaz ni el historial.
-    fn open_new_tab(&self, webview: &webkit6::WebView) {
+    /// Genera el HTML de la página local con los sitios más visitados del
+    /// historial. El esquema `owwrs://` lo sirve como una navegación normal.
+    fn new_tab_html(&self) -> String {
         let entries = self.history.borrow().top_sites(NEW_TAB_TILES);
         if let Err(error) = &entries {
             warn!("no se pudieron leer los sitios más visitados: {error}");
@@ -484,7 +518,11 @@ impl Ui {
                 uri: entry.url,
             })
             .collect();
-        webview.load_html(&new_tab::page(&tiles), Some(new_tab::URI));
+        new_tab::page(&tiles)
+    }
+
+    fn open_new_tab(&self, webview: &webkit6::WebView) {
+        webview.load_uri(new_tab::URI);
     }
 
     /// El buscador de la página de nueva pestaña escribe en la barra de
@@ -517,6 +555,12 @@ impl Ui {
 
     fn go_back(&self) {
         if let Some(webview) = self.current_webview() {
+            if back_item_is_blank(&webview) {
+                if !webview.uri().as_deref().is_some_and(new_tab::is_uri) {
+                    self.open_new_tab(&webview);
+                }
+                return;
+            }
             webview.go_back();
         }
     }
@@ -566,7 +610,7 @@ impl Ui {
             return;
         };
 
-        let on_new_tab = webview.uri().as_deref() == Some(new_tab::URI);
+        let on_new_tab = webview.uri().as_deref().is_some_and(new_tab::is_uri);
         if !self.entry.has_focus() {
             if on_new_tab {
                 let text = self.new_tab_input.borrow().clone();
@@ -577,7 +621,8 @@ impl Ui {
             }
         }
 
-        self.back.set_sensitive(webview.can_go_back());
+        let can_go_back = webview.can_go_back() && !(on_new_tab && back_item_is_blank(&webview));
+        self.back.set_sensitive(can_go_back);
         self.forward.set_sensitive(webview.can_go_forward());
 
         if webview.is_loading() {
