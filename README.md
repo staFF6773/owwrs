@@ -92,6 +92,23 @@ abren `owwrs://nueva`, una página local con la estética de Firefox 33:
 Los mosaicos salen de `history.db`, así que desaparecen con **Borrar
 historial…**. La página no se guarda en el historial ni usa cookies.
 
+## Menú contextual
+
+Owwrs sustituye el menú de WebKit por uno propio con la estética de Firefox 33
+(fondo gris, borde de un píxel y selección azul). Las opciones aparecen según lo
+que haya bajo el puntero:
+
+- **Atrás**, **Adelante** y **Recargar** según el historial de la pestaña.
+- Sobre un enlace: abrirlo en una pestaña nueva y copiar su dirección.
+- Sobre una imagen o un medio: copiar su dirección.
+- Sobre texto o un campo de escritura: copiar, cortar, pegar (solo en campos) y
+  seleccionar todo.
+- **Ver código fuente** (`view-source:` de la página actual).
+
+No incluye las acciones que exigirían descargar o inspeccionar recursos
+("Guardar imagen como…", "Enviar imagen a…"), ni inspección de elementos, que
+requiere las herramientas de desarrollo desactivadas por privacidad.
+
 ## Requisitos
 
 - Linux con GTK4 >= 4.18 y WebKitGTK 6.0 >= 2.52.
@@ -234,6 +251,7 @@ src/
     ├── mod.rs     Ventana, wiring, atajos y sincronización
     ├── tabs.rs    Pestañas y eventos de WebKit
     ├── menu.rs    Menú, modos de historial y borrado
+    ├── context_menu.rs Menú contextual de la página
     ├── widgets.rs Botones e iconos reutilizables
     ├── new_tab.rs Página local de nueva pestaña
     └── error_page.rs Página local de error
@@ -257,8 +275,9 @@ src/
 - El sandbox de WebKit necesita `bubblewrap` y namespaces de usuario.
 - El cifrado de cookies no depende del llavero del escritorio; la clave vive en
   `cookie.key` con permisos `0600`. `localStorage` e IndexedDB no se cifran.
-- `target=_blank` y `window.open` se bloquean en el MVP; se abrirán en
-  pestañas nuevas en una versión posterior.
+- `target=_blank` y `window.open` se abren en pestañas nuevas de Owwrs.
+  Los sitios pueden pedir pantalla completa (vídeo); se ocultan las barras y
+  `Esc` recupera la interfaz. Se puede desactivar en el menú.
 
 ## Licencia
 

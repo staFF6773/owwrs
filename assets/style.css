@@ -269,3 +269,46 @@ popover.owwrs-menu > contents {
 .owwrs-history-item:hover {
     background-color: #dbe9f7;
 }
+
+/* Menú contextual (estética Firefox 33) */
+popover.owwrs-context > contents {
+    background-color: #f0f0f0;
+    background-image: none;
+    border: 1px solid #8c8c8c;
+    border-radius: 0;
+    box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.45);
+    color: #202020;
+    padding: 2px;
+}
+
+.owwrs-context-box {
+    background: transparent;
+}
+
+.owwrs-context-item {
+    background-color: transparent;
+    background-image: none;
+    border: 1px solid transparent;
+    border-radius: 0;
+    box-shadow: none;
+    color: #202020;
+    font-size: 9pt;
+    min-height: 18px;
+    padding: 2px 18px 2px 18px;
+}
+
+.owwrs-context-item:hover {
+    background-color: #3b7fc4;
+    border-color: #3b7fc4;
+    color: #ffffff;
+}
+
+.owwrs-context-item:active {
+    background-color: #2f6aa6;
+}
+
+popover.owwrs-context separator {
+    background-color: #c4c4c4;
+    margin: 3px 4px;
+    min-height: 1px;
+}

@@ -1,3 +1,4 @@
+mod context_menu;
 mod error_page;
 mod menu;
 pub mod new_tab;
@@ -32,6 +33,8 @@ struct Tab {
 pub(crate) struct Ui {
     window: glib::WeakRef<gtk::ApplicationWindow>,
     stack: gtk::Stack,
+    tab_strip: gtk::Box,
+    toolbar: gtk::Box,
     tab_box: gtk::Box,
     tabs: RefCell<Vec<Tab>>,
     /// Texto escrito en el buscador de la pestaña visible; la barra de
@@ -56,6 +59,7 @@ pub(crate) struct Ui {
     clear_history_button: gtk::Button,
     quit_button: gtk::Button,
     block_redirects: gtk::CheckButton,
+    video_fullscreen: gtk::CheckButton,
     cookie_persistent: gtk::CheckButton,
     cookie_session: gtk::CheckButton,
     cookie_disabled: gtk::CheckButton,
@@ -201,6 +205,9 @@ pub fn build(
     let block_redirects = menu_check_item("Avisar de redirecciones a otros sitios");
     block_redirects.set_active(config.borrow().block_redirects);
 
+    let video_fullscreen = menu_check_item("Permitir pantalla completa en vídeo");
+    video_fullscreen.set_active(config.borrow().video_fullscreen);
+
     let cookie_label = gtk::Label::new(Some("Cookies"));
     cookie_label.add_css_class("owwrs-menu-section");
     cookie_label.set_xalign(0.0);
@@ -217,14 +224,14 @@ pub fn build(
         CookieMode::Disabled => cookie_disabled.set_active(true),
     }
 
-    if config.borrow().private_mode {
-        cookie_persistent.set_sensitive(false);
-        cookie_session.set_sensitive(false);
-        cookie_disabled.set_sensitive(false);
-        cookie_session.set_active(true);
-    }
+        if config.borrow().private_mode {
+            cookie_persistent.set_sensitive(false);
+            cookie_session.set_sensitive(false);
+            cookie_disabled.set_sensitive(false);
+            cookie_session.set_active(true);
+        }
 
-    let cookie_status = gtk::Label::new(None);
+        let cookie_status = gtk::Label::new(None);
     cookie_status.add_css_class("owwrs-muted");
     cookie_status.set_xalign(0.0);
     cookie_status.set_wrap(true);
@@ -239,6 +246,7 @@ pub fn build(
     menu_box.append(&menu_new_tab);
     menu_box.append(&privacy_label);
     menu_box.append(&block_redirects);
+    menu_box.append(&video_fullscreen);
     menu_box.append(&history_label);
     menu_box.append(&history_scroll);
     menu_box.append(&separator);
@@ -322,6 +330,8 @@ pub fn build(
     let ui = Rc::new(Ui {
         window: window.downgrade(),
         stack,
+        tab_strip: tab_strip.clone(),
+        toolbar: toolbar.clone(),
         tab_box,
         tabs: RefCell::new(Vec::new()),
         new_tab_input: RefCell::new(String::new()),
@@ -345,6 +355,7 @@ pub fn build(
         quit_button,
         redirects_enabled: Rc::new(Cell::new(block_redirects.is_active())),
         block_redirects,
+        video_fullscreen,
         cookie_persistent,
         cookie_session,
         cookie_disabled,
@@ -395,6 +406,14 @@ fn wire(ui: &Rc<Ui>) {
     connect_click(ui, &ui.reload, |ui| ui.reload_or_stop());
     connect_click(ui, &ui.home, |ui| {
         let target = ui.config.borrow().homepage.clone();
+        let on_new_tab = ui
+            .current_webview()
+            .and_then(|webview| webview.uri())
+            .as_deref()
+            .is_some_and(new_tab::is_uri);
+        if on_new_tab {
+            return;
+        }
         ui.navigate(if target.trim().is_empty() || target == "about:blank" {
             new_tab::URI
         } else {
@@ -406,6 +425,23 @@ fn wire(ui: &Rc<Ui>) {
         ui.popover.popdown();
         Ui::add_tab(ui, None);
     });
+    {
+        let weak = Rc::downgrade(ui);
+        ui.video_fullscreen.connect_toggled(move |check| {
+            let Some(ui) = weak.upgrade() else {
+                return;
+            };
+            let enabled = check.is_active();
+            {
+                let mut config = ui.config.borrow_mut();
+                config.video_fullscreen = enabled;
+                if let Err(error) = config.save() {
+                    warn!("no se pudo guardar la configuración: {error}");
+                }
+            }
+            ui.engine.set_video_fullscreen(enabled);
+        });
+    }
     connect_history_mode(ui, &ui.history_persistent, HistoryMode::Persistent);
     connect_history_mode(ui, &ui.history_session, HistoryMode::Session);
     connect_history_mode(ui, &ui.history_disabled, HistoryMode::Disabled);
@@ -541,6 +577,9 @@ fn wire_keyboard(ui: &Rc<Ui>) {
             true
         } else if alt && key == gtk::gdk::Key::Right {
             ui.go_forward();
+            true
+        } else if key == gtk::gdk::Key::Escape && !ui.tab_strip.is_visible() {
+            ui.leave_fullscreen();
             true
         } else if key == gtk::gdk::Key::Escape {
             ui.stop();
@@ -721,6 +760,31 @@ impl Ui {
         self.title_label.set_text(title);
         if let Some(window) = self.window.upgrade() {
             window.set_title(Some(title));
+        }
+    }
+
+    /// El sitio (p. ej. un vídeo) pide pantalla completa. Se ocultan la barra
+    /// de pestañas y la de herramientas; con Esc se recupera la interfaz sin
+    /// salir antes de la pantalla completa.
+    pub(crate) fn enter_fullscreen(self: &Rc<Self>) {
+        self.tab_strip.set_visible(false);
+        self.toolbar.set_visible(false);
+        if let Some(window) = self.window.upgrade() {
+            window.fullscreen();
+        }
+        if let Some(webview) = self.current_webview() {
+            webview.grab_focus();
+        }
+    }
+
+    pub(crate) fn leave_fullscreen(self: &Rc<Self>) {
+        self.tab_strip.set_visible(true);
+        self.toolbar.set_visible(true);
+        if let Some(window) = self.window.upgrade() {
+            window.unfullscreen();
+        }
+        if let Some(webview) = self.current_webview() {
+            webview.grab_focus();
         }
     }
 }

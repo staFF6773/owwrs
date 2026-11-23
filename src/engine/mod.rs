@@ -23,6 +23,7 @@ pub struct Engine {
     session: webkit6::NetworkSession,
     user_agent: Option<String>,
     cookies: Rc<cookies::CookieVault>,
+    video_fullscreen: std::cell::Cell<bool>,
     private_mode: bool,
 }
 
@@ -75,8 +76,14 @@ impl Engine {
             session,
             user_agent: config.user_agent.clone(),
             cookies: cookie_vault,
+            video_fullscreen: std::cell::Cell::new(config.video_fullscreen),
             private_mode: config.private_mode,
         })
+    }
+
+    /// Aplica a las pestañas nuevas el cambio de pantalla completa para vídeo.
+    pub fn set_video_fullscreen(&self, enabled: bool) {
+        self.video_fullscreen.set(enabled);
     }
 
     pub fn restore_cookies(&self, done: impl FnOnce() + 'static) {
@@ -116,6 +123,7 @@ impl Engine {
     pub fn create_webview(&self, ui: &Rc<Ui>, redirects: &Rc<Guard>) -> webkit6::WebView {
         let settings = webkit6::Settings::new();
         privacy::apply_settings(&settings, self.user_agent.as_deref());
+        settings.set_enable_fullscreen(self.video_fullscreen.get());
 
         let webview = webkit6::WebView::builder()
             .settings(&settings)
@@ -128,7 +136,59 @@ impl Engine {
             true
         });
         webview.connect_show_notification(|_, _| true);
-        webview.connect_create(|_, _| None);
+
+        // Enlaces con `target=_blank` o `window.open`: la política de ventana
+        // nueva se atiende aquí (no devolviendo otra webview desde `create`,
+        // que deja a WebKit con una `WindowFeatures` vacía y lo aborta). Se
+        // ignora y el sitio carga en una pestaña nuestra.
+        {
+            let weak = Rc::downgrade(ui);
+            webview.connect_decide_policy(move |_, decision, kind| {
+                if kind != webkit6::PolicyDecisionType::NewWindowAction {
+                    return false;
+                }
+                let Some(ui) = weak.upgrade() else {
+                    return false;
+                };
+                let Some(navigation) = decision.downcast_ref::<webkit6::NavigationPolicyDecision>()
+                else {
+                    return false;
+                };
+                let uri = navigation
+                    .navigation_action()
+                    .and_then(|action| action.request())
+                    .and_then(|request| request.uri())
+                    .map(|uri| uri.to_string());
+
+                if let Some(uri) = uri.filter(|uri| !uri.is_empty()) {
+                    ui.add_tab(Some(&uri));
+                } else {
+                    Ui::add_tab(&ui, None);
+                }
+                decision.ignore();
+                true
+            });
+        }
+
+        {
+            let weak = Rc::downgrade(ui);
+            webview.connect_enter_fullscreen(move |_| {
+                if let Some(ui) = weak.upgrade() {
+                    ui.enter_fullscreen();
+                }
+                true
+            });
+        }
+        {
+            let weak = Rc::downgrade(ui);
+            webview.connect_leave_fullscreen(move |_| {
+                if let Some(ui) = weak.upgrade() {
+                    ui.leave_fullscreen();
+                }
+                true
+            });
+        }
+
         redirects.attach(&webview);
         webview
     }

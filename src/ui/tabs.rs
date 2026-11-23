@@ -14,6 +14,27 @@ impl Ui {
     pub(crate) fn add_tab(self: &Rc<Self>, initial: Option<&str>) {
         let redirects = Rc::new(Guard::new(Rc::clone(&self.redirects_enabled)));
         let webview = self.engine.create_webview(self, &redirects);
+        self.attach_view(webview.clone(), redirects);
+        self.select_tab(&webview);
+        self.attach_context_menu(&webview);
+
+        let homepage = self.config.borrow().homepage.clone();
+        let target = initial.unwrap_or(&homepage);
+        if target.trim().is_empty() || target == "about:blank" {
+            self.entry.grab_focus();
+            self.open_new_tab(&webview);
+        } else {
+            webview.load_uri(target);
+        }
+        self.sync();
+    }
+
+    /// Conecta una vista como pestaña y la activa.
+    pub(crate) fn attach_view(
+        self: &Rc<Self>,
+        webview: webkit6::WebView,
+        redirects: Rc<Guard>,
+    ) {
         let error_page_loading = Rc::new(Cell::new(false));
         let id = self.next_id.get();
         self.next_id.set(id + 1);
@@ -160,18 +181,6 @@ impl Ui {
                 true
             });
         }
-
-        self.select_tab(&webview);
-
-        let homepage = self.config.borrow().homepage.clone();
-        let target = initial.unwrap_or(&homepage);
-        if target.trim().is_empty() || target == "about:blank" {
-            self.entry.grab_focus();
-            self.open_new_tab(&webview);
-        } else {
-            webview.load_uri(target);
-        }
-        self.sync();
     }
 
     fn select_tab(&self, webview: &webkit6::WebView) {

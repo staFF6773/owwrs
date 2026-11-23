@@ -33,9 +33,15 @@ pub struct Config {
     pub cookie_mode: CookieMode,
     #[serde(default = "default_block_redirects")]
     pub block_redirects: bool,
+    #[serde(default = "default_video_fullscreen")]
+    pub video_fullscreen: bool,
 }
 
 fn default_block_redirects() -> bool {
+    true
+}
+
+fn default_video_fullscreen() -> bool {
     true
 }
 
@@ -49,6 +55,7 @@ impl Default for Config {
             history_mode: HistoryMode::Persistent,
             cookie_mode: CookieMode::Persistent,
             block_redirects: true,
+            video_fullscreen: true,
         }
     }
 }
