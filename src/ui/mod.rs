@@ -13,7 +13,7 @@ use gtk4::{gio, glib};
 use tracing::warn;
 use webkit6::prelude::*;
 
-use crate::config::{Config, HistoryMode};
+use crate::config::{Config, CookieMode, HistoryMode};
 use crate::engine::{self, Engine, Guard};
 use crate::history::HistoryStore;
 use crate::url;
@@ -56,6 +56,11 @@ pub(crate) struct Ui {
     clear_history_button: gtk::Button,
     quit_button: gtk::Button,
     block_redirects: gtk::CheckButton,
+    cookie_persistent: gtk::CheckButton,
+    cookie_session: gtk::CheckButton,
+    cookie_disabled: gtk::CheckButton,
+    cookie_status: gtk::Label,
+    clear_cookies_button: gtk::Button,
     redirects_enabled: Rc<Cell<bool>>,
     engine: Rc<Engine>,
     history: Rc<RefCell<HistoryStore>>,
@@ -196,6 +201,39 @@ pub fn build(
     let block_redirects = menu_check_item("Avisar de redirecciones a otros sitios");
     block_redirects.set_active(config.borrow().block_redirects);
 
+    let cookie_label = gtk::Label::new(Some("Cookies"));
+    cookie_label.add_css_class("owwrs-menu-section");
+    cookie_label.set_xalign(0.0);
+
+    let cookie_persistent = menu_check_item("Guardar cookies cifradas");
+    let cookie_session = menu_check_item("Solo esta sesión");
+    let cookie_disabled = menu_check_item("Bloquear cookies");
+    cookie_session.set_group(Some(&cookie_persistent));
+    cookie_disabled.set_group(Some(&cookie_persistent));
+
+    match config.borrow().cookie_mode {
+        CookieMode::Persistent => cookie_persistent.set_active(true),
+        CookieMode::Session => cookie_session.set_active(true),
+        CookieMode::Disabled => cookie_disabled.set_active(true),
+    }
+
+    if config.borrow().private_mode {
+        cookie_persistent.set_sensitive(false);
+        cookie_session.set_sensitive(false);
+        cookie_disabled.set_sensitive(false);
+        cookie_session.set_active(true);
+    }
+
+    let cookie_status = gtk::Label::new(None);
+    cookie_status.add_css_class("owwrs-muted");
+    cookie_status.set_xalign(0.0);
+    cookie_status.set_wrap(true);
+    cookie_status.set_margin_top(4);
+    cookie_status.set_margin_bottom(4);
+
+    let clear_cookies_button = menu_button_item("Borrar cookies…");
+    clear_cookies_button.add_css_class("owwrs-menu-danger");
+
     let quit_button = menu_button_item("Salir");
 
     menu_box.append(&menu_new_tab);
@@ -210,6 +248,12 @@ pub fn build(
     menu_box.append(&history_disabled);
     menu_box.append(&clear_history_button);
     menu_box.append(&bottom_separator);
+    menu_box.append(&cookie_label);
+    menu_box.append(&cookie_persistent);
+    menu_box.append(&cookie_session);
+    menu_box.append(&cookie_disabled);
+    menu_box.append(&cookie_status);
+    menu_box.append(&clear_cookies_button);
     menu_box.append(&quit_button);
     popover.set_child(Some(&menu_box));
     popover.set_parent(&menu_button);
@@ -301,12 +345,18 @@ pub fn build(
         quit_button,
         redirects_enabled: Rc::new(Cell::new(block_redirects.is_active())),
         block_redirects,
+        cookie_persistent,
+        cookie_session,
+        cookie_disabled,
+        cookie_status,
+        clear_cookies_button,
         engine,
         history,
         config,
     });
 
     wire(&ui);
+    ui.update_cookie_status();
     register_internal_scheme(&ui);
     Ui::add_tab(&ui, None);
 
@@ -361,6 +411,12 @@ fn wire(ui: &Rc<Ui>) {
     connect_history_mode(ui, &ui.history_disabled, HistoryMode::Disabled);
     connect_click(ui, &ui.clear_history_button, |ui| {
         ui.confirm_clear_history();
+    });
+    connect_cookie_mode(ui, &ui.cookie_persistent, CookieMode::Persistent);
+    connect_cookie_mode(ui, &ui.cookie_session, CookieMode::Session);
+    connect_cookie_mode(ui, &ui.cookie_disabled, CookieMode::Disabled);
+    connect_click(ui, &ui.clear_cookies_button, |ui| {
+        ui.confirm_clear_cookies();
     });
     {
         let weak = Rc::downgrade(ui);
@@ -440,6 +496,17 @@ fn connect_history_mode(ui: &Rc<Ui>, button: &gtk::CheckButton, mode: HistoryMod
             && let Some(ui) = weak.upgrade()
         {
             ui.set_history_mode(mode);
+        }
+    });
+}
+
+fn connect_cookie_mode(ui: &Rc<Ui>, button: &gtk::CheckButton, mode: CookieMode) {
+    let weak = Rc::downgrade(ui);
+    button.connect_toggled(move |button| {
+        if button.is_active()
+            && let Some(ui) = weak.upgrade()
+        {
+            ui.set_cookie_mode(mode);
         }
     });
 }

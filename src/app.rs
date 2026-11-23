@@ -37,6 +37,7 @@ pub fn run() -> glib::ExitCode {
 
         let window = ui::build(app, engine.clone(), history.clone(), config.clone());
         window.present();
+        engine.restore_cookies(|| {});
     });
 
     info!("iniciando Owwrs");

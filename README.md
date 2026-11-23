@@ -47,6 +47,34 @@ WebKitGTK no permite interceptar las navegaciones que el documento inicia
 por JavaScript: no deja redefinir `location`. Por eso, en esos casos la
 tarjeta se muestra en el destino en lugar de frenar la carga.
 
+## Cookies
+
+Owwrs no usa el SQLite de cookies de WebKit, porque WebKitGTK no permite
+cifrarlo. En modo persistente las cookies viven en memoria y se guardan en
+`cookies.enc` con AES-256-GCM. La clave aleatoria de 32 bytes se guarda en
+`cookie.key`, junto al perfil. Ambos archivos se escriben de forma atómica con
+permisos `0600`; el perfil y la caché se crean con permisos `0700`. Owwrs no
+usa el llavero del escritorio (Secret Service, KWallet, GNOME Keyring): el
+cifrado funciona igual en cualquier escritorio sin depender de servicios
+externos.
+
+- `persistent`: guarda las cookies cifradas y las restaura al iniciar.
+- `session`: mantiene las cookies solo en memoria; desaparecen al cerrar.
+- `disabled`: rechaza todas las cookies.
+
+El modo se puede cambiar desde el menú (☰) sin reiniciar. **Borrar cookies…**
+elimina las de la sesión, el archivo cifrado, la clave y cualquier
+`cookies.sqlite` en claro. Al activar el modo persistente por primera vez,
+Owwrs importa las cookies de un `cookies.sqlite` anterior y borra el archivo en
+claro tras verificar el cifrado.
+
+Owwrs nunca escribe cookies en claro. Las cookies de sesión no se persisten.
+Este cifrado protege frente a copias del disco o robos de `cookies.enc`, pero no
+frente a malware o a otro proceso que se ejecute como el mismo usuario y pueda
+leer `cookie.key`; para eso se recomienda cifrado de disco completo y
+aislamiento por usuario. `localStorage` e IndexedDB siguen siendo
+responsabilidad de WebKit y no se cifran con este mecanismo.
+
 ## Nueva pestaña
 
 Las pestañas nuevas, el botón de inicio y una barra de direcciones vacía
@@ -137,6 +165,7 @@ search_engine = "https://duckduckgo.com/?q={query}"
 user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Version/18.0 Safari/537.36"
 private_mode = false
 history_mode = "persistent"
+cookie_mode = "persistent"
 block_redirects = true
 ```
 
@@ -151,15 +180,20 @@ El modo también se puede cambiar desde el menú (☰) sin reiniciar. La opción
 **Borrar historial…** elimina las entradas guardadas y las de la sesión tras
 pedir confirmación.
 
+`cookie_mode` controla las cookies con los mismos nombres que `history_mode`
+(`persistent`, `session`, `disabled`). En `persistent` se guardan cifradas con
+una clave propia de Owwrs; no hace falta ningún llavero del sistema.
+
 `private_mode = true` usa una sesión efímera: no persiste cookies, caché ni
-credenciales. Es independiente de `history_mode`, que decide por separado qué
-ocurre con el historial.
+credenciales. Es independiente de `history_mode` y `cookie_mode`.
 
 ## Privacidad
 
 - Sin dependencias de analítica ni envío de datos a terceros.
 - Registros solo locales, por `stderr`.
 - Cookies de terceros bloqueadas y ITP de WebKit activado.
+- Cookies persistentes cifradas con AES-256-GCM y clave propia `cookie.key`.
+- Perfil y caché con permisos `0700`; cookies y clave con permisos `0600`.
 - Aviso de redirecciones automáticas hacia otros sitios.
 - Permisos de cámara, micrófono, geolocalización y notificaciones denegados.
 - WebRTC, MediaStream y EME/DRM desactivados.
@@ -191,6 +225,7 @@ src/
 ├── engine/
 │   ├── mod.rs       Sesión de WebKit y creación de WebViews
 │   ├── internal.rs  Canal del buscador de la nueva pestaña
+│   ├── cookies.rs   Almacén cifrado y migración de cookies
 │   ├── interceptor.rs Aviso de redirecciones y decisión
 │   ├── card.rs      Tarjeta de aviso dentro de la página
 │   ├── redirects.rs Comparación de sitios y códigos de redirección
@@ -220,6 +255,8 @@ src/
   tu valor. No uses `WEBKIT_DISABLE_DMABUF_RENDERER=1` con WebKitGTK >= 2.52:
   puede cerrar la aplicación.
 - El sandbox de WebKit necesita `bubblewrap` y namespaces de usuario.
+- El cifrado de cookies no depende del llavero del escritorio; la clave vive en
+  `cookie.key` con permisos `0600`. `localStorage` e IndexedDB no se cifran.
 - `target=_blank` y `window.open` se bloquean en el MVP; se abrirán en
   pestañas nuevas en una versión posterior.
 

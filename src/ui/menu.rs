@@ -4,7 +4,7 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 use tracing::warn;
 
-use crate::config::HistoryMode;
+use crate::config::{CookieMode, HistoryMode};
 use crate::history::HistoryEntry;
 
 use super::Ui;
@@ -65,6 +65,88 @@ impl Ui {
         }
 
         self.refresh_history_menu();
+    }
+
+    pub(super) fn set_cookie_mode(self: &Rc<Self>, mode: CookieMode) {
+        {
+            let mut config = self.config.borrow_mut();
+            config.cookie_mode = mode;
+            if let Err(error) = config.save() {
+                warn!("no se pudo guardar la configuración: {error}");
+            }
+        }
+
+        self.engine.set_cookie_mode(mode);
+        self.sync_cookie_mode_buttons();
+        self.update_cookie_status();
+    }
+
+    pub(super) fn sync_cookie_mode_buttons(&self) {
+        let mode = self.config.borrow().cookie_mode;
+        self.cookie_persistent
+            .set_active(mode == CookieMode::Persistent);
+        self.cookie_session.set_active(mode == CookieMode::Session);
+        self.cookie_disabled
+            .set_active(mode == CookieMode::Disabled);
+    }
+
+    pub(super) fn update_cookie_status(&self) {
+        let text = {
+            let config = self.config.borrow();
+            if config.private_mode {
+                "Modo privado: cookies solo en esta sesión.".to_string()
+            } else {
+                match config.cookie_mode {
+                    CookieMode::Persistent => {
+                        "Cookies persistentes cifradas en disco.".to_string()
+                    }
+                    CookieMode::Session => "Las cookies se borran al cerrar Owwrs.".to_string(),
+                    CookieMode::Disabled => "Todas las cookies están bloqueadas.".to_string(),
+                }
+            }
+        };
+
+        self.cookie_status.set_text(&text);
+        self.cookie_status.set_visible(!text.is_empty());
+    }
+
+    pub(super) fn confirm_clear_cookies(self: &Rc<Self>) {
+        let Some(window) = self.window.upgrade() else {
+            return;
+        };
+
+        let dialog = gtk::AlertDialog::builder()
+            .modal(true)
+            .message("¿Borrar todas las cookies?")
+            .detail(
+                "Se eliminarán las cookies de esta sesión y las guardadas cifradas. \
+                 Esta acción no se puede deshacer.",
+            )
+            .buttons(["Cancelar", "Borrar"])
+            .cancel_button(0)
+            .default_button(0)
+            .build();
+
+        let weak = Rc::downgrade(self);
+        dialog.choose(
+            Some(&window),
+            None::<&gtk::gio::Cancellable>,
+            move |response| {
+                if !matches!(response, Ok(1)) {
+                    return;
+                }
+
+                let Some(ui) = weak.upgrade() else {
+                    return;
+                };
+                let weak = Rc::downgrade(&ui);
+                ui.engine.clear_cookies(move || {
+                    if let Some(ui) = weak.upgrade() {
+                        ui.update_cookie_status();
+                    }
+                });
+            },
+        );
     }
 
     pub(super) fn confirm_clear_history(self: &Rc<Self>) {

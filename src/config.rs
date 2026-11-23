@@ -12,6 +12,15 @@ pub enum HistoryMode {
     Disabled,
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CookieMode {
+    #[default]
+    Persistent,
+    Session,
+    Disabled,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
     pub homepage: String,
@@ -20,6 +29,8 @@ pub struct Config {
     pub private_mode: bool,
     #[serde(default)]
     pub history_mode: HistoryMode,
+    #[serde(default)]
+    pub cookie_mode: CookieMode,
     #[serde(default = "default_block_redirects")]
     pub block_redirects: bool,
 }
@@ -36,6 +47,7 @@ impl Default for Config {
             user_agent: None,
             private_mode: false,
             history_mode: HistoryMode::Persistent,
+            cookie_mode: CookieMode::Persistent,
             block_redirects: true,
         }
     }
@@ -108,5 +120,27 @@ private_mode = false
         };
         let text = toml::to_string(&config).expect("configuración serializable");
         assert!(text.contains("history_mode = \"session\""));
+    }
+
+    #[test]
+    fn missing_cookie_mode_defaults_to_persistent() {
+        let text = r#"
+homepage = "about:blank"
+search_engine = "https://duckduckgo.com/?q={query}"
+user_agent = "owwrs"
+private_mode = false
+"#;
+        let config: Config = toml::from_str(text).expect("configuración válida");
+        assert_eq!(config.cookie_mode, CookieMode::Persistent);
+    }
+
+    #[test]
+    fn cookie_mode_serializes_lowercase() {
+        let config = Config {
+            cookie_mode: CookieMode::Session,
+            ..Config::default()
+        };
+        let text = toml::to_string(&config).expect("configuración serializable");
+        assert!(text.contains("cookie_mode = \"session\""));
     }
 }
