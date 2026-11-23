@@ -20,32 +20,12 @@ Base funcional (MVP):
 - Historial local en SQLite con modos persistente, solo sesión y desactivado.
 - Atajos de teclado.
 - Página local de nueva pestaña con buscador y mosaicos de sitios visitados.
-- Aviso de redirecciones automáticas hacia otros sitios.
+- Cookies persistentes cifradas y menú contextual propio.
 - Página local de error.
 - Configuración TOML en el directorio XDG del usuario.
 
 Pendiente para futuras versiones: marcadores, descargas, bloqueo de anuncios,
 modo privado por ventana, lector de PDF y empaquetado Flatpak.
-
-## Redirecciones
-
-Owwrs avisa cuando una redirección automática lleva a otro sitio:
-
-- Respuestas HTTP `301`, `302`, `303`, `307` y `308` de la página principal.
-- Redirecciones escritas en JavaScript (`location.href`, `location.assign` y
-  `location.replace`).
-- `location.replace` con carga automática y `<meta http-equiv="refresh">`.
-
-Las navegaciones dentro del mismo dominio no avisan. Tampoco avisan las
-redirecciones que forman parte de una navegación iniciada por el usuario,
-como al pulsar un resultado de búsqueda. El aviso aparece como una tarjeta
-sobre la página con el origen y botones para volver con **Atrás** o quedarse.
-La opción **Avisar de redirecciones a otros sitios** del menú (☰) permite
-desactivarlo.
-
-WebKitGTK no permite interceptar las navegaciones que el documento inicia
-por JavaScript: no deja redefinir `location`. Por eso, en esos casos la
-tarjeta se muestra en el destino en lugar de frenar la carga.
 
 ## Cookies
 
@@ -103,7 +83,8 @@ que haya bajo el puntero:
 - Sobre una imagen o un medio: copiar su dirección.
 - Sobre texto o un campo de escritura: copiar, cortar, pegar (solo en campos) y
   seleccionar todo.
-- **Ver código fuente** (`view-source:` de la página actual).
+- **Ver código fuente**: abre en una pestaña nueva el documento completo (máx.
+  2 MB), descargado aparte y sin ejecutar su JavaScript.
 
 No incluye las acciones que exigirían descargar o inspeccionar recursos
 ("Guardar imagen como…", "Enviar imagen a…"), ni inspección de elementos, que
@@ -183,7 +164,6 @@ user_agent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Ge
 private_mode = false
 history_mode = "persistent"
 cookie_mode = "persistent"
-block_redirects = true
 ```
 
 `history_mode` controla qué se guarda del historial:
@@ -211,7 +191,6 @@ credenciales. Es independiente de `history_mode` y `cookie_mode`.
 - Cookies de terceros bloqueadas y ITP de WebKit activado.
 - Cookies persistentes cifradas con AES-256-GCM y clave propia `cookie.key`.
 - Perfil y caché con permisos `0700`; cookies y clave con permisos `0600`.
-- Aviso de redirecciones automáticas hacia otros sitios.
 - Permisos de cámara, micrófono, geolocalización y notificaciones denegados.
 - WebRTC, MediaStream y EME/DRM desactivados.
 - Sin sugerencias de búsqueda remotas ni autocompletado en red.
@@ -243,9 +222,6 @@ src/
 │   ├── mod.rs       Sesión de WebKit y creación de WebViews
 │   ├── internal.rs  Canal del buscador de la nueva pestaña
 │   ├── cookies.rs   Almacén cifrado y migración de cookies
-│   ├── interceptor.rs Aviso de redirecciones y decisión
-│   ├── card.rs      Tarjeta de aviso dentro de la página
-│   ├── redirects.rs Comparación de sitios y códigos de redirección
 │   └── privacy.rs   Ajustes de privacidad del motor
 └── ui/
     ├── mod.rs     Ventana, wiring, atajos y sincronización

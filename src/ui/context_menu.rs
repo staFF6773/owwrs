@@ -222,13 +222,18 @@ impl Ui {
             box_.append(&separator());
         }
 
-        {
+        if webview.uri().is_some() {
+            let weak = Rc::downgrade(self);
             let webview = webview.clone();
             add(
                 "Ver código fuente",
                 Box::new(move || {
-                    if let Some(uri) = webview.uri() {
-                        webview.load_uri(&format!("view-source:{uri}"));
+                    let Some(ui) = weak.upgrade() else {
+                        return;
+                    };
+                    let uri = webview.uri().map(|uri| uri.to_string());
+                    if let Some(uri) = uri {
+                        ui.open_source_tab(&uri);
                     }
                 }),
             );

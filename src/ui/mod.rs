@@ -1,6 +1,7 @@
 mod context_menu;
 mod error_page;
 mod menu;
+mod source_view;
 pub mod new_tab;
 mod tabs;
 mod widgets;
@@ -15,7 +16,7 @@ use tracing::warn;
 use webkit6::prelude::*;
 
 use crate::config::{Config, CookieMode, HistoryMode};
-use crate::engine::{self, Engine, Guard};
+use crate::engine::{self, Engine};
 use crate::history::HistoryStore;
 use crate::url;
 
@@ -27,7 +28,6 @@ const NEW_TAB_TILES: usize = 8;
 struct Tab {
     webview: webkit6::WebView,
     container: gtk::Box,
-    redirects: Rc<Guard>,
 }
 
 pub(crate) struct Ui {
@@ -58,14 +58,12 @@ pub(crate) struct Ui {
     history_disabled: gtk::CheckButton,
     clear_history_button: gtk::Button,
     quit_button: gtk::Button,
-    block_redirects: gtk::CheckButton,
     video_fullscreen: gtk::CheckButton,
     cookie_persistent: gtk::CheckButton,
     cookie_session: gtk::CheckButton,
     cookie_disabled: gtk::CheckButton,
     cookie_status: gtk::Label,
     clear_cookies_button: gtk::Button,
-    redirects_enabled: Rc<Cell<bool>>,
     engine: Rc<Engine>,
     history: Rc<RefCell<HistoryStore>>,
     config: Rc<RefCell<Config>>,
@@ -202,9 +200,6 @@ pub fn build(
     privacy_label.add_css_class("owwrs-menu-section");
     privacy_label.set_xalign(0.0);
 
-    let block_redirects = menu_check_item("Avisar de redirecciones a otros sitios");
-    block_redirects.set_active(config.borrow().block_redirects);
-
     let video_fullscreen = menu_check_item("Permitir pantalla completa en vídeo");
     video_fullscreen.set_active(config.borrow().video_fullscreen);
 
@@ -245,7 +240,6 @@ pub fn build(
 
     menu_box.append(&menu_new_tab);
     menu_box.append(&privacy_label);
-    menu_box.append(&block_redirects);
     menu_box.append(&video_fullscreen);
     menu_box.append(&history_label);
     menu_box.append(&history_scroll);
@@ -353,8 +347,6 @@ pub fn build(
         history_disabled,
         clear_history_button,
         quit_button,
-        redirects_enabled: Rc::new(Cell::new(block_redirects.is_active())),
-        block_redirects,
         video_fullscreen,
         cookie_persistent,
         cookie_session,
@@ -454,26 +446,6 @@ fn wire(ui: &Rc<Ui>) {
     connect_click(ui, &ui.clear_cookies_button, |ui| {
         ui.confirm_clear_cookies();
     });
-    {
-        let weak = Rc::downgrade(ui);
-        ui.block_redirects.connect_toggled(move |check| {
-            let Some(ui) = weak.upgrade() else {
-                return;
-            };
-            let enabled = check.is_active();
-            {
-                let mut config = ui.config.borrow_mut();
-                config.block_redirects = enabled;
-                if let Err(error) = config.save() {
-                    warn!("no se pudo guardar la configuración: {error}");
-                }
-            }
-            ui.redirects_enabled.set(enabled);
-            for tab in ui.tabs.borrow().iter() {
-                tab.redirects.reset();
-            }
-        });
-    }
     connect_click(ui, &ui.quit_button, |ui| {
         if let Some(window) = ui.window.upgrade() {
             window.close();

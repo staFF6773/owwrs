@@ -1,9 +1,6 @@
-mod card;
 mod cookies;
-mod interceptor;
 pub mod internal;
 mod privacy;
-mod redirects;
 
 pub use internal::is_internal;
 
@@ -16,8 +13,6 @@ use webkit6::prelude::*;
 
 use crate::config::{Config, CookieMode};
 use crate::ui::Ui;
-
-pub use interceptor::Guard;
 
 pub struct Engine {
     session: webkit6::NetworkSession,
@@ -120,7 +115,7 @@ impl Engine {
         self.cookies.clear(done);
     }
 
-    pub fn create_webview(&self, ui: &Rc<Ui>, redirects: &Rc<Guard>) -> webkit6::WebView {
+    pub fn create_webview(&self, ui: &Rc<Ui>) -> webkit6::WebView {
         let settings = webkit6::Settings::new();
         privacy::apply_settings(&settings, self.user_agent.as_deref());
         settings.set_enable_fullscreen(self.video_fullscreen.get());
@@ -189,7 +184,6 @@ impl Engine {
             });
         }
 
-        redirects.attach(&webview);
         webview
     }
 }

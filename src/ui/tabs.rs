@@ -5,16 +5,13 @@ use gtk4 as gtk;
 use gtk4::prelude::*;
 use webkit6::prelude::*;
 
-use crate::engine::Guard;
-
 use super::error_page::error_page;
 use super::{Tab, Ui};
 
 impl Ui {
     pub(crate) fn add_tab(self: &Rc<Self>, initial: Option<&str>) {
-        let redirects = Rc::new(Guard::new(Rc::clone(&self.redirects_enabled)));
-        let webview = self.engine.create_webview(self, &redirects);
-        self.attach_view(webview.clone(), redirects);
+        let webview = self.engine.create_webview(self);
+        self.attach_view(webview.clone());
         self.select_tab(&webview);
         self.attach_context_menu(&webview);
 
@@ -30,11 +27,7 @@ impl Ui {
     }
 
     /// Conecta una vista como pestaña y la activa.
-    pub(crate) fn attach_view(
-        self: &Rc<Self>,
-        webview: webkit6::WebView,
-        redirects: Rc<Guard>,
-    ) {
+    pub(crate) fn attach_view(self: &Rc<Self>, webview: webkit6::WebView) {
         let error_page_loading = Rc::new(Cell::new(false));
         let id = self.next_id.get();
         self.next_id.set(id + 1);
@@ -86,7 +79,6 @@ impl Ui {
         self.tabs.borrow_mut().push(Tab {
             webview: webview.clone(),
             container,
-            redirects: Rc::clone(&redirects),
         });
 
         {
@@ -122,7 +114,6 @@ impl Ui {
 
         {
             let weak = Rc::downgrade(self);
-            let redirects = Rc::clone(&redirects);
             let error_page_loading = Rc::clone(&error_page_loading);
             webview.connect_load_changed(move |webview, event| {
                 if let Some(ui) = weak.upgrade() {
@@ -132,7 +123,6 @@ impl Ui {
                             return;
                         }
                         ui.record_history(webview);
-                        redirects.document_loaded(webview);
                     }
                     ui.sync();
                 }
